@@ -218,35 +218,23 @@ const DashboardHeader = React.forwardRef<HTMLDivElement, DashboardHeaderProps>(
       <header
         ref={ref}
         className={cn(
-          "z-30 bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800 transition-all duration-300",
+          "z-30 w-full max-w-full box-border bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800 transition-all duration-300",
           className
         )}
         style={props.style}
         {...props}
       >
-        <div className="flex w-full items-center justify-between px-4 sm:px-6 py-3 sm:py-4">
+        <div className="flex w-full max-w-full items-center justify-between gap-2 px-3 sm:px-6 py-2.5 sm:py-3.5 min-w-0 box-border">
           {/* Left Section */}
-          <div className="flex items-center space-x-2 sm:space-x-4 min-w-0 flex-1 max-w-[calc(100%-3.5rem)] sm:max-w-none sm:flex-initial">
-            {/* Custom left slot */}
-            {Array.isArray(leftSlot)
-              ? leftSlot.map((item, idx) => (
-                  <span
-                    key={item.id || idx}
-                    onClick={item.onClick}
-                    className={item.onClick ? "cursor-pointer" : undefined}
-                  >
-                    {item.element}
-                  </span>
-                ))
-              : leftSlot}
-
-            {/* Mobile Menu Button */}
+          <div className="flex items-center gap-1.5 sm:gap-3 min-w-0 flex-1 overflow-hidden">
+            {/* Mobile Menu Button - pinned shrink-0 and placed first so it is never clipped on < 1024px */}
             <Button
+              type="button"
               variant="ghost"
               size="sm"
               className={cn(
                 getVisibilityClasses(showMenuButton, "flex lg:hidden"),
-                "p-2 -ml-2 shrink-0 mr-1 sm:mr-2"
+                "h-9 w-9 p-0 items-center justify-center shrink-0 rounded-lg text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800"
               )}
               aria-label="Open mobile menu"
               onClick={e => {
@@ -254,15 +242,28 @@ const DashboardHeader = React.forwardRef<HTMLDivElement, DashboardHeaderProps>(
                 onMenuToggle?.();
               }}
             >
-              <Menu className="h-5 w-5 text-gray-700 dark:text-gray-300" />
+              <Menu className="h-5 w-5 shrink-0 text-gray-700 dark:text-gray-300" />
             </Button>
+
+            {/* Custom left slot */}
+            {Array.isArray(leftSlot)
+              ? leftSlot.map((item, idx) => (
+                  <span
+                    key={item.id || idx}
+                    onClick={item.onClick}
+                    className={cn("shrink-0", item.onClick ? "cursor-pointer" : undefined)}
+                  >
+                    {item.element}
+                  </span>
+                ))
+              : leftSlot}
 
             {/* Breadcrumbs */}
             <nav
               className={cn(
                 getVisibilityClasses(showBreadcrumbs, "flex"),
-                "items-center space-x-1.5 sm:space-x-2 text-sm",
-                "min-w-0 max-w-full overflow-x-auto whitespace-nowrap py-1 scrollbar-none lg:w-auto lg:overflow-visible lg:whitespace-normal lg:py-0"
+                "items-center space-x-1 sm:space-x-2 text-xs sm:text-sm",
+                "min-w-0 flex-1 max-w-full overflow-x-auto whitespace-nowrap py-1 scrollbar-none"
               )}
             >
                 {breadcrumbs.map((item, index) => (
@@ -327,14 +328,14 @@ const DashboardHeader = React.forwardRef<HTMLDivElement, DashboardHeaderProps>(
           )}
 
           {/* Right Section */}
-          <div className="flex items-center space-x-2 sm:space-x-3 shrink-0 ml-2">
+          <div className="flex items-center justify-end gap-1 sm:gap-2.5 min-w-0 shrink-0 max-w-[calc(100%-3rem)] sm:max-w-[75%] lg:max-w-none">
             {/* Custom right slot */}
             {Array.isArray(rightSlot)
               ? rightSlot.map((item, idx) => (
                   <span
                     key={item.id || idx}
                     onClick={item.onClick}
-                    className={item.onClick ? "cursor-pointer" : undefined}
+                    className={cn("min-w-0", item.onClick ? "cursor-pointer" : undefined)}
                   >
                     {item.element}
                   </span>
@@ -342,7 +343,7 @@ const DashboardHeader = React.forwardRef<HTMLDivElement, DashboardHeaderProps>(
               : rightSlot}
 
             {/* Dark Mode Switch */}
-            <div className={getVisibilityClasses(showDarkMode, "flex")}>
+            <div className={cn(getVisibilityClasses(showDarkMode, "flex"), "shrink-0")}>
               <NightModeSwitch
                 size="sm"
                 className={cn(
@@ -358,11 +359,11 @@ const DashboardHeader = React.forwardRef<HTMLDivElement, DashboardHeaderProps>(
             </div>
 
             {/* Notifications */}
-              <div className={cn(getVisibilityClasses(showNotifications, "block"), "relative")}>
+              <div className={cn(getVisibilityClasses(showNotifications, "block"), "relative shrink-0")}>
                 <Button
                   variant="ghost"
                   size="sm"
-                  className="relative"
+                  className="relative p-2"
                   onClick={onNotificationClick}
                 >
                   <Bell className="h-5 w-5" />
@@ -378,10 +379,11 @@ const DashboardHeader = React.forwardRef<HTMLDivElement, DashboardHeaderProps>(
               </div>
 
             {/* Settings */}
-            <div className={getVisibilityClasses(showSettings, "block")}>
+            <div className={cn(getVisibilityClasses(showSettings, "block"), "shrink-0")}>
                <Button
                  variant="ghost"
                  size="sm"
+                 className="p-2"
                  onClick={onSettingsClick}
                >
                  <Settings className="h-5 w-5" />
@@ -396,7 +398,7 @@ const DashboardHeader = React.forwardRef<HTMLDivElement, DashboardHeaderProps>(
               <div
                 className={cn(
                   getVisibilityClasses(showProfile, "flex"),
-                  "items-center pl-3 border-l border-gray-200 dark:border-gray-800"
+                  "items-center pl-2 sm:pl-3 border-l border-gray-200 dark:border-gray-800 shrink-0"
                 )}
               >
                 {showProfileDropdown ? (
@@ -406,7 +408,7 @@ const DashboardHeader = React.forwardRef<HTMLDivElement, DashboardHeaderProps>(
                     showArrow={showProfileDropdownArrow}
                     arrowReverse={profileDropdownArrowReverse}
                     arrowDirection={profileDropdownArrowDirection}
-                    triggerClassName="px-2 py-1 hover:bg-gray-100 dark:hover:bg-gray-800"
+                    triggerClassName="px-1.5 sm:px-2 py-1 hover:bg-gray-100 dark:hover:bg-gray-800"
                     header={
                       <div>
                         <p className="text-sm font-medium text-gray-900 dark:text-white truncate">
@@ -440,16 +442,16 @@ const DashboardHeader = React.forwardRef<HTMLDivElement, DashboardHeaderProps>(
                       ]
                     }
                     trigger={
-                      <div className="flex items-center space-x-3">
-                        <div className="hidden sm:block text-right">
-                          <p className="text-sm font-medium text-gray-900 dark:text-white">
+                      <div className="flex items-center space-x-2 sm:space-x-2.5 min-w-0">
+                        <div className="hidden xl:block text-right max-w-[140px] min-w-0">
+                          <p className="text-sm font-medium text-gray-900 dark:text-white truncate">
                             {resolvedName}
                           </p>
-                          <p className="text-xs text-gray-500 dark:text-gray-400">
+                          <p className="text-xs text-gray-500 dark:text-gray-400 truncate">
                             {resolvedEmail}
                           </p>
                         </div>
-                        <Avatar size="sm">
+                        <Avatar size="sm" className="shrink-0">
                           <AvatarImage src={resolvedAvatarUrl} />
                           <AvatarFallback>{resolvedAvatarFallback}</AvatarFallback>
                         </Avatar>
@@ -460,7 +462,7 @@ const DashboardHeader = React.forwardRef<HTMLDivElement, DashboardHeaderProps>(
                 ) : (
                   <div
                     className={cn(
-                      "flex items-center space-x-3 px-2 py-1 rounded-lg",
+                      "flex items-center space-x-2 sm:space-x-2.5 px-1.5 sm:px-2 py-1 rounded-lg min-w-0",
                       onProfileClick
                         ? "cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-800 transition"
                         : ""
@@ -480,15 +482,15 @@ const DashboardHeader = React.forwardRef<HTMLDivElement, DashboardHeaderProps>(
                     }
                     aria-label={onProfileClick ? "Profile section" : undefined}
                   >
-                    <div className="hidden sm:block text-right">
-                      <p className="text-sm font-medium text-gray-900 dark:text-white">
+                    <div className="hidden xl:block text-right max-w-[140px] min-w-0">
+                      <p className="text-sm font-medium text-gray-900 dark:text-white truncate">
                         {resolvedName}
                       </p>
-                      <p className="text-xs text-gray-500 dark:text-gray-400">
+                      <p className="text-xs text-gray-500 dark:text-gray-400 truncate">
                         {resolvedEmail}
                       </p>
                     </div>
-                    <Avatar size="sm">
+                    <Avatar size="sm" className="shrink-0">
                       <AvatarImage src={resolvedAvatarUrl} />
                       <AvatarFallback>{resolvedAvatarFallback}</AvatarFallback>
                     </Avatar>

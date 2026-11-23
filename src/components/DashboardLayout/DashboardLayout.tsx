@@ -37,6 +37,8 @@ interface DashboardLayoutProps {
   logoutButtonProps?: import("../Sidebar/LogoutButton").LogoutButtonProps;
   /** Props for Sidebar profile section (avatar, name, email, etc.) */
   profileSectionProps?: SidebarProfileSectionProps;
+  /** Extra content to render in sidebar profile section */
+  profileSectionExtra?: React.ReactNode;
   /** Optional direct profile name (forwarded to Sidebar and DashboardHeader) */
   name?: string;
   /** Optional direct profile email (forwarded to Sidebar and DashboardHeader) */
@@ -151,6 +153,7 @@ const DashboardLayout = React.forwardRef<HTMLDivElement, DashboardLayoutProps>(
     profileButtonProps,
     logoutButtonProps,
     profileSectionProps,
+    profileSectionExtra,
     name,
     email,
     avatarUrl,
@@ -312,6 +315,7 @@ const DashboardLayout = React.forwardRef<HTMLDivElement, DashboardLayoutProps>(
           profileButtonProps={profileButtonProps}
           logoutButtonProps={logoutButtonProps}
           profileSectionProps={mergedProfileSectionProps}
+          profileSectionExtra={profileSectionExtra}
           showProfileSection={resolvedShowProfileSection}
           showDarkMode={resolvedSidebarShowDarkMode}
           showNotifications={resolvedSidebarShowNotifications}
@@ -387,9 +391,9 @@ const DashboardLayout = React.forwardRef<HTMLDivElement, DashboardLayoutProps>(
             resolvedMobileIconMode
               ? (sidebarCollapsed
                   ? "left-16 w-[calc(100%-4rem)]"
-                  : "max-lg:left-0 max-lg:w-full lg:left-72 lg:w-[calc(100%-18rem)]")
+                  : "left-0 w-full max-lg:left-0 max-lg:w-full lg:left-72 lg:w-[calc(100%-18rem)]")
               : cn(
-                  "max-lg:left-0 max-lg:w-full",
+                  "left-0 w-full max-lg:left-0 max-lg:w-full",
                   sidebarCollapsed ? "lg:left-16 lg:w-[calc(100%-4rem)]" : "lg:left-72 lg:w-[calc(100%-18rem)]"
                 ),
             dashboardHeaderProps?.className
@@ -410,9 +414,9 @@ const DashboardLayout = React.forwardRef<HTMLDivElement, DashboardLayoutProps>(
               resolvedMobileIconMode
                 ? (sidebarCollapsed
                     ? "ml-16 w-[calc(100%-4rem)]"
-                    : "max-lg:ml-0 max-lg:w-full lg:ml-72 lg:w-[calc(100%-18rem)]")
+                    : "ml-0 w-full max-lg:ml-0 max-lg:w-full lg:ml-72 lg:w-[calc(100%-18rem)]")
                 : cn(
-                    "max-lg:ml-0 max-lg:w-full",
+                    "ml-0 w-full max-lg:ml-0 max-lg:w-full",
                     sidebarCollapsed ? "lg:ml-16 lg:w-[calc(100%-4rem)]" : "lg:ml-72 lg:w-[calc(100%-18rem)]"
                   )
             )
@@ -423,7 +427,7 @@ const DashboardLayout = React.forwardRef<HTMLDivElement, DashboardLayoutProps>(
             overflowY: "auto",
           }}
         >
-          <main className="p-4 md:p-10 w-full max-w-full overflow-x-hidden">
+          <main className="p-3 sm:p-4 md:p-6 lg:p-8 xl:p-10 w-full max-w-full min-w-0 overflow-x-hidden box-border">
             {children}
           </main>
         </div>

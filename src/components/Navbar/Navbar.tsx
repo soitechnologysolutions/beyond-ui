@@ -42,12 +42,12 @@ const Navbar = React.forwardRef<HTMLElement, NavbarProps>(
         className={cn(navbarVariants({ variant, size }), className)}
         {...props}
       >
-        <div className="flex items-center justify-between w-full">
+        <div className="flex items-center justify-between gap-2 sm:gap-4 w-full min-w-0">
           {/* Logo */}
-          {logo && <div className="flex-shrink-0">{logo}</div>}
+          {logo && <div className="flex-shrink-0 min-w-0">{logo}</div>}
 
           {/* Desktop Navigation */}
-          <div className="hidden md:flex items-center space-x-4 ml-auto">
+          <div className="hidden md:flex items-center gap-1 lg:gap-2 xl:gap-4 ml-auto min-w-0 overflow-x-auto scrollbar-none">
             {children}
           </div>
 
