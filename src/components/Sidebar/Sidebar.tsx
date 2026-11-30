@@ -326,12 +326,14 @@ const Sidebar = React.forwardRef<HTMLElement, SidebarProps>(
     const isMobileIconMode = Boolean(mobileIconMode || enableMobileIconMode);
     const [expandedItems, setExpandedItems] = React.useState<string[]>([]);
 
-    // Auto-expand parent items when activeItem is a descendant
+    // Auto-expand parent items when activeItem is a descendant or is an active parent
     React.useEffect(() => {
       if (!activeItem || !menuItems || menuItems.length === 0) return;
       const findAncestors = (items: MenuItem[], targetId: string, parents: string[] = []): string[] => {
         for (const item of items) {
-          if (item.id === targetId) return parents;
+          if (item.id === targetId) {
+            return item.children && item.children.length > 0 ? [...parents, item.id] : parents;
+          }
           if (item.children && item.children.length > 0) {
             const found = findAncestors(item.children, targetId, [...parents, item.id]);
             if (found.length > 0) return found;
@@ -354,8 +356,17 @@ const Sidebar = React.forwardRef<HTMLElement, SidebarProps>(
     };
 
     const handleItemClick = (item: MenuItem) => {
-      if (item.children) {
-        toggleExpanded(item.id);
+      if (item.children && item.children.length > 0) {
+        if (item.href) {
+          if (activeItem === item.id) {
+            toggleExpanded(item.id);
+          } else {
+            setExpandedItems((prev) => (prev.includes(item.id) ? prev : [...prev, item.id]));
+          }
+          onItemClick?.(item.id);
+        } else {
+          toggleExpanded(item.id);
+        }
       } else {
         onItemClick?.(item.id);
       }
@@ -366,8 +377,8 @@ const Sidebar = React.forwardRef<HTMLElement, SidebarProps>(
       const isExpanded = expandedItems.includes(item.id);
       const hasChildren = item.children && item.children.length > 0;
 
-      const Component = item.href && !hasChildren ? "a" : "button";
-      const itemProps = item.href && !hasChildren
+      const Component = item.href ? "a" : "button";
+      const itemProps = item.href
         ? {
             href: item.href,
             onClick: (e: React.MouseEvent) => {
@@ -387,7 +398,8 @@ const Sidebar = React.forwardRef<HTMLElement, SidebarProps>(
             className={cn(
               menuItemVariants({ active: isActive, collapsed }),
               collapsed && isMobileIconMode && "justify-center px-2 max-lg:justify-center max-lg:px-2",
-              level > 0 && "ml-4 pl-8",
+              !collapsed && level === 1 && "ml-4 pl-8",
+              !collapsed && level >= 2 && "ml-8 pl-10",
               "relative",
             )}
           >
@@ -406,12 +418,31 @@ const Sidebar = React.forwardRef<HTMLElement, SidebarProps>(
                   </Badge>
                 )}
                 {hasChildren && (
-                  <ChevronDown
-                    className={cn(
-                      "ml-auto h-4 w-4 transition-transform duration-200",
-                      isExpanded && "rotate-180",
-                    )}
-                  />
+                  <span
+                    role="button"
+                    tabIndex={0}
+                    aria-label={isExpanded ? `Collapse ${item.label}` : `Expand ${item.label}`}
+                    className="ml-auto p-1 -mr-1 rounded hover:bg-gray-200/60 dark:hover:bg-gray-700/60 transition-colors cursor-pointer inline-flex items-center justify-center"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      e.preventDefault();
+                      toggleExpanded(item.id);
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.stopPropagation();
+                        e.preventDefault();
+                        toggleExpanded(item.id);
+                      }
+                    }}
+                  >
+                    <ChevronDown
+                      className={cn(
+                        "h-4 w-4 transition-transform duration-200",
+                        isExpanded && "rotate-180",
+                      )}
+                    />
+                  </span>
                 )}
               </div>
             </div>
