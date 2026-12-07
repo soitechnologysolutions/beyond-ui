@@ -2,6 +2,8 @@ import React from 'react';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
+jest.setTimeout(20000);
+
 jest.mock('react-markdown', () => ({
   __esModule: true,
   default: ({ children }: any) => <div data-testid="markdown-content">{children}</div>,

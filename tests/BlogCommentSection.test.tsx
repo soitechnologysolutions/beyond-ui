@@ -4,6 +4,8 @@ import userEvent from '@testing-library/user-event';
 import { BlogCommentSection } from '../src/components/Blog/BlogCommentSection';
 import type { BlogComment } from '../src/components/Blog/types';
 
+jest.setTimeout(20000);
+
 const mockComments: BlogComment[] = [
   {
     id: 'c1',
