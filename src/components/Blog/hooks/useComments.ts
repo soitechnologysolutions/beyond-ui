@@ -12,11 +12,12 @@ export interface UseCommentsReturn {
   comments: BlogComment[];
   loading: boolean;
   error: string | null;
-  addComment: (content: string, parentId?: string) => Promise<void>;
+  addComment: (content: string, parentId?: string, stickerUrl?: string) => Promise<void>;
   likeComment: (commentId: string) => void;
   dislikeComment: (commentId: string) => void;
   reportComment: (commentId: string) => void;
   deleteComment: (commentId: string) => void;
+  toggleReaction: (commentId: string, emoji: string, currentUserId?: string | number) => void;
   getCommentCount: () => number;
 }
 
@@ -78,7 +79,7 @@ export const useComments = ({
   }, [comments]);
 
   const addComment = useCallback(
-    async (content: string, parentId?: string) => {
+    async (content: string, parentId?: string, stickerUrl?: string) => {
       setLoading(true);
       setError(null);
 
@@ -94,9 +95,11 @@ export const useComments = ({
             name: 'Guest Reader',
           },
           content,
+          stickerUrl,
           createdAt: new Date().toISOString(),
           likes: 0,
           dislikes: 0,
+          reactions: [],
           isModerated: true,
           isReported: false,
         };
@@ -145,9 +148,66 @@ export const useComments = ({
   }, []);
 
   const deleteComment = useCallback((commentId: string) => {
-    setComments(prev => prev.filter(comment => String(comment.id) !== String(commentId)));
+    setComments(prev => prev.filter(comment => String(comment.id) !== String(commentId) && String(comment.parentId) !== String(commentId)));
     showToast.info('Comment deleted');
   }, []);
+
+  const toggleReaction = useCallback(
+    (commentId: string, emoji: string, currentUserId?: string | number) => {
+      setComments(prev =>
+        prev.map(comment => {
+          if (String(comment.id) !== String(commentId)) return comment;
+          let reactions = Array.isArray(comment.reactions) ? [...comment.reactions] : [];
+          const existingIdx = reactions.findIndex(r => r.emoji === emoji);
+          const userHasReacted = reactions.some(
+            r =>
+              r.emoji === emoji &&
+              Array.isArray(r.users) &&
+              r.users.some(u =>
+                typeof u === 'string'
+                  ? u === String(currentUserId)
+                  : String(u?.userId) === String(currentUserId)
+              )
+          );
+
+          if (userHasReacted) {
+            reactions = reactions
+              .map(r => {
+                if (r.emoji !== emoji) return r;
+                const filteredUsers = (r.users || []).filter(u =>
+                  typeof u === 'string'
+                    ? u !== String(currentUserId)
+                    : String(u?.userId) !== String(currentUserId)
+                );
+                return { ...r, users: filteredUsers, count: Math.max(0, r.count - 1) };
+              })
+              .filter(r => r.count > 0);
+          } else {
+            if (existingIdx !== -1) {
+              reactions[existingIdx] = {
+                ...reactions[existingIdx],
+                count: reactions[existingIdx].count + 1,
+                users: [...(reactions[existingIdx].users || []), { userId: currentUserId }],
+              };
+            } else {
+              reactions.push({
+                emoji,
+                count: 1,
+                users: [{ userId: currentUserId }],
+              });
+            }
+          }
+
+          return {
+            ...comment,
+            reactions,
+            likes: reactions.find(r => r.emoji === '❤️')?.count ?? comment.likes,
+          };
+        })
+      );
+    },
+    []
+  );
 
   const getCommentCount = useCallback(() => {
     return comments.length;
@@ -162,6 +222,7 @@ export const useComments = ({
     dislikeComment,
     reportComment,
     deleteComment,
+    toggleReaction,
     getCommentCount,
   };
 };

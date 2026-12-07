@@ -43,15 +43,32 @@ export interface BlogPost {
     comments: number;
     shares: number;
   };
+  reactions?: BlogReactionItem[];
+  userReaction?: string | null;
+  hasLiked?: boolean;
+  isLiked?: boolean;
+}
+
+export interface BlogReactionItem {
+  emoji: string;
+  count: number;
+  users?: Array<{
+    userId?: string | number;
+    username?: string;
+    avatar?: string;
+  } | string>;
 }
 
 export interface BlogComment {
   id: string;
   postId: string;
+  userId?: string;
   author: {
     id: string;
     name: string;
+    username?: string;
     avatar?: string;
+    role?: string;
   };
   content: string;
   createdAt: string;
@@ -59,6 +76,10 @@ export interface BlogComment {
   parentId?: string; // For nested replies
   likes: number;
   dislikes: number;
+  reactions?: BlogReactionItem[];
+  userReaction?: string | null;
+  stickerUrl?: string;
+  mediaUrl?: string;
   isModerated: boolean;
   isReported: boolean;
   replies?: BlogComment[];

@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { CodeHighlight } from '../CodeHighlight/CodeHighlight';
@@ -28,6 +28,7 @@ import {
   AlertCircle,
   AlertTriangle,
   ShieldAlert,
+  SmilePlus,
 } from 'lucide-react';
 import { Button } from '../Button';
 import { Card, CardContent } from '../Card';
@@ -36,7 +37,7 @@ import { Avatar, AvatarImage, AvatarFallback } from '../Avatar';
 import { useBreakpoint } from '../../hooks/useBreakpoint';
 import { showToast } from '../Toast';
 import { useBlogNavigation } from './hooks/useBlogNavigation';
-import { BlogCommentSection } from './BlogCommentSection';
+import { BlogCommentSection, AVAILABLE_BLOG_REACTIONS } from './BlogCommentSection';
 import { BlogSidebar } from './BlogSidebar';
 import { BlogTableOfContents } from './BlogTableOfContents';
 import { BlogNewsletterCard } from './BlogNewsletterCard';
@@ -66,6 +67,11 @@ export interface SingleBlogViewProps extends BlogTocOptions {
   onLikeComment?: (commentId: string) => void;
   onDislikeComment?: (commentId: string) => void;
   onReportComment?: (commentId: string) => void;
+  currentUserId?: string | number;
+  currentUserRole?: string;
+  onTogglePostReaction?: (postId: string, emoji: string) => void;
+  onToggleCommentReaction?: (commentId: string, emoji: string) => void;
+  onDeleteComment?: (commentId: string) => Promise<void>;
   className?: string;
   maxWidth?: '7xl' | 'full' | 'none';
   noPadding?: boolean;
@@ -188,6 +194,11 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
   onLikeComment,
   onDislikeComment,
   onReportComment,
+  currentUserId,
+  currentUserRole,
+  onTogglePostReaction,
+  onToggleCommentReaction,
+  onDeleteComment,
   className = '',
   maxWidth = '7xl',
   noPadding = false,
@@ -271,6 +282,28 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
       window.open(shareUrl, '_blank', 'width=600,height=400');
     }
   };
+
+  const [showReactionPicker, setShowReactionPicker] = useState(false);
+  const reactionPickerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (
+        reactionPickerRef.current &&
+        !reactionPickerRef.current.contains(event.target as Node)
+      ) {
+        setShowReactionPicker(false);
+      }
+    };
+    if (showReactionPicker) {
+      document.addEventListener('mousedown', handleClickOutside);
+    }
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
+  }, [showReactionPicker]);
+
+  const isPostLiked = Boolean(post?.hasLiked || post?.isLiked || post?.userReaction);
 
   const formatDate = (dateString: string) => {
     return new Date(dateString).toLocaleDateString('en-US', {
@@ -862,43 +895,154 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
                 </CardContent>
               </Card>
 
-              {/* Article Stats & Like Button */}
-              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-6 sm:mb-8 p-4 sm:p-6 bg-gray-50 dark:bg-gray-800/60 border border-gray-200/80 dark:border-gray-800 rounded-2xl space-y-4 sm:space-y-0">
-                <div className="flex items-center justify-center sm:justify-start space-x-4 sm:space-x-6 text-gray-900 dark:text-gray-100">
-                  <div className="flex items-center space-x-2">
-                    <Heart className="h-4 w-4 sm:h-5 sm:w-5 text-danger-500" />
-                    <span className="font-medium text-sm sm:text-base">
-                      {post.stats?.likes || 0}
-                    </span>
+              {/* Article Stats & Engagement Buttons */}
+              <div className="flex flex-col gap-4 mb-6 sm:mb-8 p-4 sm:p-6 bg-gray-50 dark:bg-gray-800/60 border border-gray-200/80 dark:border-gray-800 rounded-2xl">
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                  <div className="flex items-center justify-center sm:justify-start space-x-4 sm:space-x-6 text-gray-900 dark:text-gray-100">
+                    <div className="flex items-center space-x-2">
+                      <Heart className={cn('h-4 w-4 sm:h-5 sm:w-5', isPostLiked ? 'text-danger-500 fill-danger-500' : 'text-danger-500')} />
+                      <span className="font-medium text-sm sm:text-base">
+                        {post.stats?.likes || 0}
+                      </span>
+                    </div>
+                    <div className="flex items-center space-x-2">
+                      <MessageCircle className="h-4 w-4 sm:h-5 sm:w-5 text-primary-500" />
+                      <span className="font-medium text-sm sm:text-base">
+                        {post.stats?.comments || 0}
+                      </span>
+                    </div>
+                    <div className="flex items-center space-x-2">
+                      <Share2 className="h-4 w-4 sm:h-5 sm:w-5 text-success-500" />
+                      <span className="font-medium text-sm sm:text-base">
+                        {post.stats?.shares || 0}
+                      </span>
+                    </div>
                   </div>
-                  <div className="flex items-center space-x-2">
-                    <MessageCircle className="h-4 w-4 sm:h-5 sm:w-5 text-primary-500" />
-                    <span className="font-medium text-sm sm:text-base">
-                      {post.stats?.comments || 0}
-                    </span>
-                  </div>
-                  <div className="flex items-center space-x-2">
-                    <Share2 className="h-4 w-4 sm:h-5 sm:w-5 text-success-500" />
-                    <span className="font-medium text-sm sm:text-base">
-                      {post.stats?.shares || 0}
-                    </span>
+
+                  <div className="relative flex items-center justify-center sm:justify-end gap-2">
+                    {/* Reaction Picker Popup */}
+                    {showReactionPicker && (
+                      <div
+                        ref={reactionPickerRef}
+                        className="absolute bottom-full mb-2 right-0 z-20 flex items-center gap-1.5 p-2 bg-white dark:bg-gray-800 rounded-full shadow-xl border border-gray-200 dark:border-gray-700 animate-in fade-in zoom-in-95 duration-150"
+                      >
+                        {AVAILABLE_BLOG_REACTIONS.map(emoji => {
+                          const isActive = post.userReaction === emoji;
+                          return (
+                            <button
+                              key={emoji}
+                              type="button"
+                              onClick={() => {
+                                onTogglePostReaction?.(post.id, emoji);
+                                setShowReactionPicker(false);
+                              }}
+                              className={cn(
+                                'text-xl p-1.5 rounded-full hover:scale-125 transition-transform duration-150',
+                                isActive && 'bg-primary-100 dark:bg-primary-900/40 ring-2 ring-primary-500'
+                              )}
+                              title={emoji}
+                            >
+                              {emoji}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+
+                    {/* Quick Like / Reaction button */}
+                    <Button
+                      variant={isPostLiked ? 'primary' : 'outline'}
+                      size={isBelow('sm') ? 'sm' : 'md'}
+                      onClick={() => {
+                        if (onTogglePostReaction) {
+                          onTogglePostReaction(post.id, post.userReaction || '❤️');
+                        } else if (onLikePost) {
+                          onLikePost(post.id);
+                        } else {
+                          showToast.success('Post liked!');
+                        }
+                      }}
+                      className={cn(
+                        'flex-1 sm:flex-none transition-all duration-200',
+                        isPostLiked && 'bg-danger-500 hover:bg-danger-600 border-danger-500 text-white'
+                      )}
+                    >
+                      <Heart
+                        className={cn(
+                          'h-4 w-4 mr-2',
+                          isPostLiked && 'fill-white text-white'
+                        )}
+                      />
+                      {isPostLiked ? (post.userReaction ? `${post.userReaction} Liked` : 'Liked') : 'Like'}
+                    </Button>
+
+                    {/* Emoji Reaction Trigger */}
+                    <button
+                      type="button"
+                      onClick={() => setShowReactionPicker(prev => !prev)}
+                      className={cn(
+                        'p-2 rounded-xl border border-gray-200 dark:border-gray-700 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors text-gray-500 hover:text-gray-700 dark:hover:text-gray-300',
+                        showReactionPicker && 'bg-gray-100 dark:bg-gray-800 text-primary-600'
+                      )}
+                      title="React with emoji"
+                    >
+                      <SmilePlus className="w-5 h-5" />
+                    </button>
+
+                    {/* Share Button */}
+                    <Button
+                      variant="outline"
+                      size={isBelow('sm') ? 'sm' : 'md'}
+                      onClick={() => {
+                        if (onSharePost) {
+                          onSharePost(post.id, 'modal');
+                        } else {
+                          handleShare('copy');
+                        }
+                      }}
+                      className="flex-1 sm:flex-none border-gray-200 dark:border-gray-700"
+                    >
+                      <Share2 className="h-4 w-4 mr-2 text-success-500" />
+                      Share
+                    </Button>
                   </div>
                 </div>
-                <Button
-                  variant="primary"
-                  size={isBelow('sm') ? 'sm' : 'md'}
-                  onClick={() => {
-                    if (onLikePost) {
-                      onLikePost(post.id);
-                    } else {
-                      showToast.success('Post liked!');
-                    }
-                  }}
-                  className="w-full sm:w-auto"
-                >
-                  <Heart className="h-4 w-4 mr-2" />
-                  Like this article
-                </Button>
+
+                {/* Reaction Pills */}
+                {Array.isArray(post.reactions) && post.reactions.some(r => r.count > 0) && (
+                  <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-gray-200/60 dark:border-gray-800/60">
+                    {post.reactions
+                      .filter(r => r.count > 0)
+                      .map(reaction => {
+                        const isUserReacted =
+                          post.userReaction === reaction.emoji ||
+                          Boolean(
+                            currentUserId &&
+                              reaction.users?.some(u =>
+                                typeof u === 'string'
+                                  ? u === String(currentUserId)
+                                  : String(u?.userId) === String(currentUserId)
+                              )
+                          );
+                        return (
+                          <button
+                            key={reaction.emoji}
+                            type="button"
+                            onClick={() => onTogglePostReaction?.(post.id, reaction.emoji)}
+                            className={cn(
+                              'inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium transition-all duration-150 border',
+                              isUserReacted
+                                ? 'bg-primary-50 dark:bg-primary-950/40 border-primary-300 dark:border-primary-700 text-primary-700 dark:text-primary-300 ring-1 ring-primary-400'
+                                : 'bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700/60'
+                            )}
+                          >
+                            <span>{reaction.emoji}</span>
+                            <span>{reaction.count}</span>
+                          </button>
+                        );
+                      })}
+                  </div>
+                )}
               </div>
             </footer>
           </article>
@@ -921,10 +1065,14 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
           <BlogCommentSection
             postId={post.id}
             initialComments={externalComments}
+            currentUserId={currentUserId}
+            currentUserRole={currentUserRole}
             onAddComment={onAddComment}
             onLikeComment={onLikeComment}
             onDislikeComment={onDislikeComment}
             onReportComment={onReportComment}
+            onToggleCommentReaction={onToggleCommentReaction}
+            onDeleteComment={onDeleteComment}
           />
         </div>
 
