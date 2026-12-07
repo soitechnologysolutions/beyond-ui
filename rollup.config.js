@@ -40,7 +40,8 @@ const barrelInputs = [
   "src/index.ts",
   "src/services/index.ts",
   "src/components/PageLayout/index.ts",
-  "src/components/Email/index.ts"
+  "src/components/Email/index.ts",
+  "src/components/Diagram/index.ts"
 ];
 
 const externals = [
@@ -63,7 +64,8 @@ const externals = [
   "prismjs",
   "react-syntax-highlighter",
   "remark-gfm",
-  "react-markdown"
+  "react-markdown",
+  "mermaid"
 ];
 
 const externalFunc = (id) =>

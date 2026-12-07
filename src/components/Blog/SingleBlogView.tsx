@@ -2,6 +2,7 @@ import React, { useEffect } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { CodeHighlight } from '../CodeHighlight/CodeHighlight';
+import { MermaidDiagram } from '../Diagram/MermaidDiagram';
 import {
   Calendar,
   Clock,
@@ -22,6 +23,11 @@ import {
   Video,
   Archive,
   Image as ImageIcon,
+  Info,
+  Lightbulb,
+  AlertCircle,
+  AlertTriangle,
+  ShieldAlert,
 } from 'lucide-react';
 import { Button } from '../Button';
 import { Card, CardContent } from '../Card';
@@ -59,6 +65,96 @@ function formatFileSize(bytes?: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+interface AlertThemeConfig {
+  title: string;
+  icon: React.ComponentType<{ className?: string }>;
+  borderClass: string;
+  bgClass: string;
+  textClass: string;
+  iconClass: string;
+}
+
+const ALERT_CONFIG: Record<string, AlertThemeConfig> = {
+  NOTE: {
+    title: 'Note',
+    icon: Info,
+    borderClass: 'border-blue-500',
+    bgClass: 'bg-blue-50/70 dark:bg-blue-950/25',
+    textClass: 'text-blue-950 dark:text-blue-100',
+    iconClass: 'text-blue-600 dark:text-blue-400',
+  },
+  TIP: {
+    title: 'Tip',
+    icon: Lightbulb,
+    borderClass: 'border-emerald-500',
+    bgClass: 'bg-emerald-50/70 dark:bg-emerald-950/25',
+    textClass: 'text-emerald-950 dark:text-emerald-100',
+    iconClass: 'text-emerald-600 dark:text-emerald-400',
+  },
+  IMPORTANT: {
+    title: 'Important',
+    icon: AlertCircle,
+    borderClass: 'border-indigo-500',
+    bgClass: 'bg-indigo-50/70 dark:bg-indigo-950/25',
+    textClass: 'text-indigo-950 dark:text-indigo-100',
+    iconClass: 'text-indigo-600 dark:text-indigo-400',
+  },
+  WARNING: {
+    title: 'Warning',
+    icon: AlertTriangle,
+    borderClass: 'border-amber-500',
+    bgClass: 'bg-amber-50/70 dark:bg-amber-950/25',
+    textClass: 'text-amber-950 dark:text-amber-100',
+    iconClass: 'text-amber-600 dark:text-amber-400',
+  },
+  CAUTION: {
+    title: 'Caution',
+    icon: ShieldAlert,
+    borderClass: 'border-rose-500',
+    bgClass: 'bg-rose-50/70 dark:bg-rose-950/25',
+    textClass: 'text-rose-950 dark:text-rose-100',
+    iconClass: 'text-rose-600 dark:text-rose-400',
+  },
+};
+
+function parseAlertBlockquote(children: React.ReactNode) {
+  const childArray = React.Children.toArray(children);
+  if (childArray.length === 0) return null;
+
+  const firstChild: any = childArray[0];
+  if (!firstChild || !firstChild.props) return null;
+
+  const pChildren = React.Children.toArray(firstChild.props.children);
+  if (pChildren.length === 0) return null;
+
+  const firstPChild = pChildren[0];
+  if (typeof firstPChild !== 'string') return null;
+
+  const match = firstPChild.match(/^\s*\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\s*(.*)$/is);
+  if (!match) return null;
+
+  const alertType = match[1].toUpperCase();
+  const remainingText = match[2];
+
+  const newPChildren = [
+    remainingText ? remainingText.replace(/^\n+/, '') : null,
+    ...pChildren.slice(1),
+  ].filter(Boolean);
+
+  const newFirstChild = React.cloneElement(firstChild, {
+    ...firstChild.props,
+    children: newPChildren,
+  });
+
+  const remainingChildren = [newFirstChild, ...childArray.slice(1)];
+
+  return {
+    type: alertType,
+    config: ALERT_CONFIG[alertType] || ALERT_CONFIG.NOTE,
+    content: remainingChildren,
+  };
 }
 
 export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
@@ -363,6 +459,90 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
                       {children}
                     </h3>
                   ),
+                  hr: (props: any) => <hr className="my-8 border-border" {...props} />,
+                  a: ({ href, children, ...props }: any) => (
+                    <a
+                      href={href}
+                      className="text-primary-600 dark:text-primary-400 font-medium underline underline-offset-2 hover:text-primary-700 dark:hover:text-primary-300 transition-colors"
+                      target={href?.startsWith('http') ? '_blank' : undefined}
+                      rel={href?.startsWith('http') ? 'noopener noreferrer' : undefined}
+                      {...props}
+                    >
+                      {children}
+                    </a>
+                  ),
+                  table: ({ children, ...props }: any) => (
+                    <div className="w-full overflow-x-auto my-6 border border-border rounded-xl shadow-xs not-prose bg-card/60">
+                      <table className="w-full text-left border-collapse text-sm" {...props}>
+                        {children}
+                      </table>
+                    </div>
+                  ),
+                  thead: ({ children, ...props }: any) => (
+                    <thead
+                      className="bg-muted/80 text-foreground font-semibold border-b border-border text-xs uppercase tracking-wider"
+                      {...props}
+                    >
+                      {children}
+                    </thead>
+                  ),
+                  th: ({ children, ...props }: any) => (
+                    <th
+                      className="px-4 py-3 font-semibold text-foreground border-b border-border"
+                      {...props}
+                    >
+                      {children}
+                    </th>
+                  ),
+                  td: ({ children, ...props }: any) => (
+                    <td
+                      className="px-4 py-3 border-b border-border/50 text-foreground/90 text-sm leading-normal"
+                      {...props}
+                    >
+                      {children}
+                    </td>
+                  ),
+                  tr: ({ children, ...props }: any) => (
+                    <tr
+                      className="hover:bg-muted/40 transition-colors last:border-0"
+                      {...props}
+                    >
+                      {children}
+                    </tr>
+                  ),
+                  blockquote: ({ children, ...props }: any) => {
+                    const alert = parseAlertBlockquote(children);
+                    if (alert) {
+                      const { config, content } = alert;
+                      const IconComponent = config.icon;
+                      return (
+                        <div
+                          className={`my-6 rounded-xl border-l-4 ${config.borderClass} ${config.bgClass} p-4 sm:p-5 not-prose shadow-xs transition-colors`}
+                        >
+                          <div className="flex items-center gap-2 mb-2">
+                            <IconComponent className={`w-4 h-4 sm:w-5 sm:h-5 shrink-0 ${config.iconClass}`} />
+                            <span className={`text-xs sm:text-sm font-bold uppercase tracking-wider ${config.iconClass}`}>
+                              {config.title}
+                            </span>
+                          </div>
+                          <div
+                            className={`text-sm sm:text-base leading-relaxed ${config.textClass} space-y-2 [&>p]:m-0 [&>p]:leading-relaxed`}
+                          >
+                            {content}
+                          </div>
+                        </div>
+                      );
+                    }
+
+                    return (
+                      <blockquote
+                        className="border-l-4 border-primary-500/80 bg-muted/30 dark:bg-muted/15 pl-4 pr-3 py-2.5 my-5 rounded-r-lg italic text-foreground/90 not-prose text-sm sm:text-base leading-relaxed"
+                        {...props}
+                      >
+                        {children}
+                      </blockquote>
+                    );
+                  },
                   pre: ({ children }: any) => <>{children}</>,
                   code: (props: {
                     node?: any;
@@ -372,6 +552,20 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
                   }) => {
                     const { inline, className, children } = props;
                     const match = /language-(\w+)/.exec(className || '');
+                    const lang = match ? match[1].toLowerCase() : '';
+                    const rawCode = String(children).replace(/\n$/, '');
+
+                    const isMermaid =
+                      lang === 'mermaid' ||
+                      (!match &&
+                        /^(flowchart|sequenceDiagram|classDiagram|stateDiagram|erDiagram|gantt|pie|journey|gitGraph|mindmap|timeline)\b/i.test(
+                          rawCode.trim()
+                        ));
+
+                    if (isMermaid) {
+                      return <MermaidDiagram chart={rawCode} />;
+                    }
+
                     const isInline = inline || (!match && !String(children).includes('\n'));
                     if (isInline) {
                       return (
@@ -386,7 +580,7 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
                     return (
                       <div className="relative group my-4 not-prose">
                         <CodeHighlight
-                          code={String(children).replace(/\n$/, '')}
+                          code={rawCode}
                           language={match ? match[1] : 'javascript'}
                         />
                         <Button
@@ -394,7 +588,7 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
                           size="sm"
                           className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity bg-background/80 hover:bg-muted text-foreground border border-border shadow-xs"
                           onClick={() => {
-                            navigator.clipboard.writeText(String(children));
+                            navigator.clipboard.writeText(rawCode);
                             showToast.success('Code copied to clipboard!');
                           }}
                         >

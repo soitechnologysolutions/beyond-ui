@@ -55,7 +55,8 @@
     "src/components/Auth/LoginForm.tsx",
     "src/components/Auth/SignupForm.tsx",
     "src/components/Auth/PasswordResetForm.tsx",
-    "src/components/Auth/ProtectedRoute.tsx"
+    "src/components/Auth/ProtectedRoute.tsx",
+    "src/components/Diagram/index.ts"
   ],
   "exclude": [
     "src/main.tsx",

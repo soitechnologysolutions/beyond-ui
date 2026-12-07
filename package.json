@@ -1,6 +1,6 @@
 {
   "name": "@beyondcorp/beyond-ui",
-  "version": "1.4.65",
+  "version": "1.4.66",
   "description": "A comprehensive React UI component library built with TypeScript, TailwindCSS, and CVA",
   "type": "module",
   "main": "dist/index.js",
@@ -58,6 +58,7 @@
     "i": "^0.3.7",
     "js-cookie": "^3.0.5",
     "lucide-react": "^0.344.0",
+    "mermaid": "^12.4.1",
     "npm": "^11.14.0",
     "prismjs": "^1.30.0",
     "react-email": "^6.1.1",

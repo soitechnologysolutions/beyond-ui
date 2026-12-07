@@ -30,9 +30,10 @@ export * from './components/Select'
 export * from './components/Radio'
 export * from './components/NightModeSwitch'
 export * from './components/Marketplace';
-export * from './components/Blog'
+export * from './components/Blog';
 export * from './components/CodeHighlight';
-export * from "./components/Image"
+export * from './components/Diagram';
+export * from "./components/Image";
 export * from "./components/ChatWidget"
 export * from "./components/Email"
 

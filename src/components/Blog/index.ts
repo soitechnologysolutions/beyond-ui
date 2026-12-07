@@ -6,3 +6,4 @@ export * from './BlogLayout';
 export * from './BlogCommentSection';
 export * from './BlogShowcase';
 export * from './hooks';
+export * from '../Diagram/MermaidDiagram';
