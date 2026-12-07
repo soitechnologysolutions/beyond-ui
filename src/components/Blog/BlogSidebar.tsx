@@ -4,7 +4,9 @@ import { Card, CardHeader, CardTitle, CardContent } from '../Card';
 import { Badge } from '../Badge';
 import { Button } from '../Button';
 import { useBreakpoint } from '../../hooks/useBreakpoint';
+import { cn } from '../../utils/cn';
 import { useBlogNavigation } from './hooks/useBlogNavigation';
+import { BlogTableOfContents } from './BlogTableOfContents';
 import type { BlogPost, BlogCategory } from './types';
 import { sampleBlogPosts, sampleBlogCategories } from './data/sampleData';
 
@@ -17,6 +19,9 @@ export interface BlogSidebarProps {
   onPostClick?: (post: BlogPost) => void;
   onCategoryClick?: (category: BlogCategory) => void;
   className?: string;
+  hideOnMobile?: boolean;
+  tocTitle?: string;
+  maxHeadingLevel?: number;
 }
 
 export const BlogSidebar: React.FC<BlogSidebarProps> = ({
@@ -28,6 +33,9 @@ export const BlogSidebar: React.FC<BlogSidebarProps> = ({
   onPostClick,
   onCategoryClick,
   className = '',
+  hideOnMobile = false,
+  tocTitle = 'Table of Contents',
+  maxHeadingLevel = 4,
 }) => {
   const { tableOfContents, activeSection, scrollToSection, generateTableOfContents } =
     useBlogNavigation();
@@ -59,50 +67,22 @@ export const BlogSidebar: React.FC<BlogSidebarProps> = ({
 
   if (type === 'tableOfContents') {
     return (
-      <div className={`space-y-6 ${className}`} style={sidebarStyles}>
-        <Card className="lg:sticky lg:top-4 border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900">
-          <CardHeader>
-            <CardTitle className="flex items-center text-base text-gray-900 dark:text-gray-100">
-              <Hash className="h-4 w-4 mr-2 text-primary-600 dark:text-primary-400" />
-              Table of Contents
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="max-h-80 lg:max-h-96 overflow-y-auto">
-            {tableOfContents.length > 0 ? (
-              <nav className="space-y-1">
-                {tableOfContents.map(item => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => scrollToSection(item.anchor)}
-                    className={`
-                      block w-full text-left px-3 py-2 text-sm rounded-lg transition-all duration-200 cursor-pointer
-                      ${
-                        activeSection === item.anchor
-                          ? 'bg-primary-50 dark:bg-primary-950/60 text-primary-700 dark:text-primary-300 border-l-2 border-primary-600 font-medium'
-                          : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 hover:bg-gray-50 dark:hover:bg-gray-800/60'
-                      }
-                      ${item.level === 1 ? 'font-medium' : ''}
-                      ${item.level === 2 ? 'ml-4 text-xs' : ''}
-                      ${item.level === 3 ? 'ml-8 text-xs' : ''}
-                      ${item.level >= 4 ? 'ml-12 text-xs' : ''}
-                    `}
-                  >
-                    {item.title}
-                  </button>
-                ))}
-              </nav>
-            ) : (
-              <p className="text-sm text-gray-500 dark:text-gray-400 italic">
-                No headings found in this article
-              </p>
-            )}
-          </CardContent>
-        </Card>
+      <div
+        className={cn('space-y-6', hideOnMobile && 'hidden lg:block', className)}
+        style={sidebarStyles}
+      >
+        <BlogTableOfContents
+          variant="sidebar"
+          items={tableOfContents}
+          activeSection={activeSection}
+          onItemClick={item => scrollToSection(item.anchor)}
+          title={tocTitle}
+          maxHeadingLevel={maxHeadingLevel}
+        />
 
         {currentPost && isAbove('lg') && (
-          <Card className="border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900">
-            <CardHeader>
+          <Card className="border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 shadow-xs">
+            <CardHeader className="pb-3">
               <CardTitle className="text-base text-gray-900 dark:text-gray-100">
                 Article Stats
               </CardTitle>

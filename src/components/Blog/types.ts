@@ -99,3 +99,15 @@ export interface TableOfContentsItem {
   level: number;
   anchor: string;
 }
+
+export type BlogTocPosition = 'right' | 'left' | 'none';
+export type BlogMobileTocPosition = 'top' | 'inline' | 'bottom' | 'sticky' | 'none';
+
+export interface BlogTocOptions {
+  showTableOfContents?: boolean;
+  tocPosition?: BlogTocPosition;
+  mobileTocPosition?: BlogMobileTocPosition;
+  defaultMobileTocOpen?: boolean;
+  tocTitle?: string;
+  maxHeadingLevel?: number;
+}

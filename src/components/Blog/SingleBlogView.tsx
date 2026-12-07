@@ -38,10 +38,19 @@ import { showToast } from '../Toast';
 import { useBlogNavigation } from './hooks/useBlogNavigation';
 import { BlogCommentSection } from './BlogCommentSection';
 import { BlogSidebar } from './BlogSidebar';
-import type { BlogPost, BlogCategory, BlogComment, BlogAttachment } from './types';
+import { BlogTableOfContents } from './BlogTableOfContents';
+import { useBlogLayout } from './BlogLayout';
+import { cn } from '../../utils/cn';
+import type {
+  BlogPost,
+  BlogCategory,
+  BlogComment,
+  BlogAttachment,
+  BlogTocOptions,
+} from './types';
 import { sampleBlogPosts } from './data/sampleData';
 
-export interface SingleBlogViewProps {
+export interface SingleBlogViewProps extends BlogTocOptions {
   postId?: string | number;
   post?: BlogPost;
   allPosts?: BlogPost[];
@@ -174,8 +183,23 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
   className = '',
   maxWidth = '7xl',
   noPadding = false,
+  showTableOfContents,
+  tocPosition,
+  mobileTocPosition,
+  defaultMobileTocOpen,
+  tocTitle,
+  maxHeadingLevel,
 }) => {
-  const { generateTableOfContents } = useBlogNavigation();
+  const layoutContext = useBlogLayout();
+  const effectiveShowToc = showTableOfContents ?? layoutContext?.showTableOfContents ?? true;
+  const effectiveTocPosition = tocPosition ?? layoutContext?.tocPosition ?? 'right';
+  const effectiveMobileTocPosition = mobileTocPosition ?? layoutContext?.mobileTocPosition ?? 'top';
+  const effectiveDefaultMobileTocOpen = defaultMobileTocOpen ?? layoutContext?.defaultMobileTocOpen ?? false;
+  const effectiveTocTitle = tocTitle ?? layoutContext?.tocTitle ?? 'Table of Contents';
+  const effectiveMaxHeadingLevel = maxHeadingLevel ?? layoutContext?.maxHeadingLevel ?? 4;
+
+  const { tableOfContents, activeSection, scrollToSection, generateTableOfContents } =
+    useBlogNavigation();
   const { isAbove, isBelow } = useBreakpoint();
 
   const sourcePosts =
@@ -294,8 +318,15 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
 
       {/* Main Spacious 2-Column Editorial Layout (8 cols article + 4 cols sidebar) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10">
-        {/* Article Body (8 Columns on Desktop for comfortable reading width) */}
-        <div className="lg:col-span-8 min-w-0">
+        {/* Article Body (8 Columns on Desktop for comfortable reading width, or 12 cols if tocPosition is none) */}
+        <div
+          className={cn(
+            'min-w-0',
+            effectiveTocPosition === 'none'
+              ? 'lg:col-span-12 max-w-4xl mx-auto'
+              : 'lg:col-span-8'
+          )}
+        >
           <article className="prose dark:prose-invert prose-sm sm:prose-base lg:prose-lg max-w-none">
             <header className="mb-6 sm:mb-8 not-prose">
               <div className="flex flex-wrap items-center gap-2 mb-4">
@@ -399,6 +430,40 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
                 </div>
               )}
             </header>
+
+            {/* Mobile / Inline Table of Contents (collapsible accordion right before article body on mobile screens) */}
+            {effectiveShowToc &&
+              (effectiveMobileTocPosition === 'top' || effectiveMobileTocPosition === 'inline') &&
+              tableOfContents.length > 0 && (
+                <div className="mb-6 sm:mb-8 lg:hidden not-prose">
+                  <BlogTableOfContents
+                    items={tableOfContents}
+                    activeSection={activeSection}
+                    onItemClick={item => scrollToSection(item.anchor)}
+                    variant={effectiveMobileTocPosition === 'inline' ? 'inline' : 'mobile'}
+                    title={effectiveTocTitle}
+                    defaultOpen={effectiveDefaultMobileTocOpen}
+                    maxHeadingLevel={effectiveMaxHeadingLevel}
+                  />
+                </div>
+              )}
+
+            {/* Sticky Mobile Table of Contents (sticky top bar on mobile) */}
+            {effectiveShowToc &&
+              effectiveMobileTocPosition === 'sticky' &&
+              tableOfContents.length > 0 && (
+                <div className="mb-4 lg:hidden not-prose">
+                  <BlogTableOfContents
+                    items={tableOfContents}
+                    activeSection={activeSection}
+                    onItemClick={item => scrollToSection(item.anchor)}
+                    variant="sticky"
+                    title={effectiveTocTitle}
+                    defaultOpen={effectiveDefaultMobileTocOpen}
+                    maxHeadingLevel={effectiveMaxHeadingLevel}
+                  />
+                </div>
+              )}
 
             {/* Markdown Content */}
             <div className="prose dark:prose-invert prose-sm sm:prose-base lg:prose-lg max-w-none prose-headings:scroll-mt-20">
@@ -835,18 +900,33 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
           />
         </div>
 
-        {/* Right Sidebar (4 Columns on Desktop: Table of Contents + Related Navigation) */}
-        <div className="lg:col-span-4 space-y-6">
-          <BlogSidebar type="tableOfContents" currentPost={post} />
-          <BlogSidebar
-            type="navigation"
-            currentPost={post}
-            relatedPosts={relatedPosts}
-            allPosts={sourcePosts}
-            categories={categories}
-            onPostClick={onPostClick}
-          />
-        </div>
+        {/* Sidebar (4 Columns on Desktop: Table of Contents + Related Navigation) */}
+        {effectiveTocPosition !== 'none' && (
+          <div
+            className={cn(
+              'lg:col-span-4 space-y-6',
+              effectiveTocPosition === 'left' && 'lg:order-first'
+            )}
+          >
+            {effectiveShowToc && (
+              <BlogSidebar
+                type="tableOfContents"
+                currentPost={post}
+                hideOnMobile={effectiveMobileTocPosition !== 'bottom'}
+                tocTitle={effectiveTocTitle}
+                maxHeadingLevel={effectiveMaxHeadingLevel}
+              />
+            )}
+            <BlogSidebar
+              type="navigation"
+              currentPost={post}
+              relatedPosts={relatedPosts}
+              allPosts={sourcePosts}
+              categories={categories}
+              onPostClick={onPostClick}
+            />
+          </div>
+        )}
       </div>
 
       {/* Related Posts */}

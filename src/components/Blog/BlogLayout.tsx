@@ -6,9 +6,23 @@ import { Avatar, AvatarImage, AvatarFallback } from '../Avatar';
 import { Badge } from '../Badge';
 import { useBreakpoint } from '../../hooks/useBreakpoint';
 import { cn } from '../../utils/cn';
-import type { BlogPost } from './types';
+import type { BlogPost, BlogTocOptions } from './types';
 
-export interface BlogLayoutProps {
+export interface BlogLayoutContextValue extends BlogTocOptions {
+  currentView?: 'allBlogs' | 'singleBlog' | 'category' | 'author';
+  currentPost?: BlogPost;
+  brandTitle?: string;
+  brandSubtitle?: string;
+  onNavigate?: (view: string, data?: any) => void;
+}
+
+export const BlogLayoutContext = React.createContext<BlogLayoutContextValue | null>(null);
+
+export const useBlogLayout = () => {
+  return React.useContext(BlogLayoutContext);
+};
+
+export interface BlogLayoutProps extends BlogTocOptions {
   children: React.ReactNode;
   currentView?: 'allBlogs' | 'singleBlog' | 'category' | 'author';
   currentPost?: BlogPost;
@@ -32,6 +46,12 @@ export const BlogLayout: React.FC<BlogLayoutProps> = ({
   onWriteClick,
   onNavigate,
   className = '',
+  showTableOfContents = true,
+  tocPosition = 'right',
+  mobileTocPosition = 'top',
+  defaultMobileTocOpen = false,
+  tocTitle = 'Table of Contents',
+  maxHeadingLevel = 4,
 }) => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -49,13 +69,28 @@ export const BlogLayout: React.FC<BlogLayoutProps> = ({
     { id: 'authors', label: 'Editorial', icon: User, href: '/blog' },
   ];
 
+  const contextValue: BlogLayoutContextValue = {
+    currentView,
+    currentPost,
+    brandTitle,
+    brandSubtitle,
+    onNavigate,
+    showTableOfContents,
+    tocPosition,
+    mobileTocPosition,
+    defaultMobileTocOpen,
+    tocTitle,
+    maxHeadingLevel,
+  };
+
   return (
-    <div
-      className={cn(
-        'min-h-screen bg-gray-50 dark:bg-gray-950 text-gray-900 dark:text-gray-100',
-        className
-      )}
-    >
+    <BlogLayoutContext.Provider value={contextValue}>
+      <div
+        className={cn(
+          'min-h-screen bg-gray-50 dark:bg-gray-950 text-gray-900 dark:text-gray-100',
+          className
+        )}
+      >
       {!hideHeader && (
         <header className="bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800 sticky top-0 z-40 shadow-xs">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -210,5 +245,6 @@ export const BlogLayout: React.FC<BlogLayoutProps> = ({
         </footer>
       )}
     </div>
+    </BlogLayoutContext.Provider>
   );
 };
