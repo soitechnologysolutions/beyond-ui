@@ -1,8 +1,8 @@
-import React, { useEffect, useState, useRef } from 'react';
+import React, { useEffect, useState, useRef, useMemo } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { CodeHighlight } from '../CodeHighlight/CodeHighlight';
-import { MermaidDiagram } from '../Diagram/MermaidDiagram';
+import { MermaidDiagram, preloadMermaidDiagrams } from '../Diagram/MermaidDiagram';
 import {
   Calendar,
   Clock,
@@ -275,6 +275,21 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
   useEffect(() => {
     if (post?.content) {
       generateTableOfContents(post.content);
+
+      // Eagerly pre-warm any Mermaid diagrams in the article content so that when
+      // the user scrolls down, all diagrams are already rendered into the SVG cache.
+      const content = post.content;
+      const detectedCharts: string[] = [];
+      const codeBlockRegex = /```(?:mermaid|flowchart|graph|sequenceDiagram|classDiagram|stateDiagram|erDiagram|gantt|pie|journey|gitgraph|mindmap|timeline|architecture)[^\n]*\n([\s\S]*?)```/gi;
+      let match;
+      while ((match = codeBlockRegex.exec(content)) !== null) {
+        if (match[1] && match[1].trim()) {
+          detectedCharts.push(match[1].trim());
+        }
+      }
+      if (detectedCharts.length > 0) {
+        preloadMermaidDiagrams(detectedCharts);
+      }
     }
   }, [post?.content, generateTableOfContents]);
 
@@ -355,6 +370,245 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
     : [];
 
   const [previewPdfAttachment, setPreviewPdfAttachment] = useState<BlogAttachment | null>(null);
+
+  // Memoized markdown components to prevent re-instantiation and layout thrashing on scroll events
+  const markdownComponents = useMemo(
+    () => ({
+      h1: ({
+        children,
+        ...props
+      }: {
+        children?: React.ReactNode;
+        [key: string]: any;
+      }) => (
+        <h1
+          id={String(children)
+            .toLowerCase()
+            .replace(/[^a-z0-9\s-]/g, '')
+            .replace(/\s+/g, '-')}
+          className="scroll-mt-20"
+          {...props}
+        >
+          {children}
+        </h1>
+      ),
+      h2: ({
+        children,
+        ...props
+      }: {
+        children?: React.ReactNode;
+        [key: string]: any;
+      }) => (
+        <h2
+          id={String(children)
+            .toLowerCase()
+            .replace(/[^a-z0-9\s-]/g, '')
+            .replace(/\s+/g, '-')}
+          className="scroll-mt-20"
+          {...props}
+        >
+          {children}
+        </h2>
+      ),
+      h3: ({
+        children,
+        ...props
+      }: {
+        children?: React.ReactNode;
+        [key: string]: any;
+      }) => (
+        <h3
+          id={String(children)
+            .toLowerCase()
+            .replace(/[^a-z0-9\s-]/g, '')
+            .replace(/\s+/g, '-')}
+          className="scroll-mt-20"
+          {...props}
+        >
+          {children}
+        </h3>
+      ),
+      hr: (props: any) => <hr className="my-8 border-border" {...props} />,
+      a: ({ href, children, ...props }: any) => (
+        <a
+          href={href}
+          className="text-primary-600 dark:text-primary-400 font-medium underline underline-offset-2 hover:text-primary-700 dark:hover:text-primary-300 transition-colors"
+          target={href?.startsWith('http') ? '_blank' : undefined}
+          rel={href?.startsWith('http') ? 'noopener noreferrer' : undefined}
+          {...props}
+        >
+          {children}
+        </a>
+      ),
+      table: ({ children, ...props }: any) => (
+        <div className="w-full overflow-x-auto my-6 border border-border rounded-xl shadow-xs not-prose bg-card/60">
+          <table className="w-full text-left border-collapse text-sm" {...props}>
+            {children}
+          </table>
+        </div>
+      ),
+      thead: ({ children, ...props }: any) => (
+        <thead
+          className="bg-muted/80 text-foreground font-semibold border-b border-border text-xs uppercase tracking-wider"
+          {...props}
+        >
+          {children}
+        </thead>
+      ),
+      th: ({ children, ...props }: any) => (
+        <th
+          className="px-4 py-3 font-semibold text-foreground border-b border-border"
+          {...props}
+        >
+          {children}
+        </th>
+      ),
+      td: ({ children, ...props }: any) => (
+        <td
+          className="px-4 py-3 border-b border-border/50 text-foreground/90 text-sm leading-normal"
+          {...props}
+        >
+          {children}
+        </td>
+      ),
+      tr: ({ children, ...props }: any) => (
+        <tr
+          className="hover:bg-muted/40 transition-colors last:border-0"
+          {...props}
+        >
+          {children}
+        </tr>
+      ),
+      blockquote: ({ children, ...props }: any) => {
+        const alert = parseAlertBlockquote(children);
+        if (alert) {
+          const { config, content } = alert;
+          const IconComponent = config.icon;
+          return (
+            <div
+              className={`my-6 rounded-xl border-l-4 ${config.borderClass} ${config.bgClass} p-4 sm:p-5 not-prose shadow-xs transition-colors`}
+            >
+              <div className="flex items-center gap-2 mb-2">
+                <IconComponent className={`w-4 h-4 sm:w-5 sm:h-5 shrink-0 ${config.iconClass}`} />
+                <span className={`text-xs sm:text-sm font-bold uppercase tracking-wider ${config.iconClass}`}>
+                  {config.title}
+                </span>
+              </div>
+              <div
+                className={`text-sm sm:text-base leading-relaxed ${config.textClass} space-y-2 [&>p]:m-0 [&>p]:leading-relaxed`}
+              >
+                {content}
+              </div>
+            </div>
+          );
+        }
+
+        return (
+          <blockquote
+            className="border-l-4 border-primary-500/80 bg-muted/30 dark:bg-muted/15 pl-4 pr-3 py-2.5 my-5 rounded-r-lg italic text-foreground/90 not-prose text-sm sm:text-base leading-relaxed"
+            {...props}
+          >
+            {children}
+          </blockquote>
+        );
+      },
+      pre: ({ children }: any) => <>{children}</>,
+      code: (props: {
+        node?: any;
+        inline?: boolean;
+        className?: string;
+        children?: React.ReactNode;
+      }) => {
+        const { node, inline, className, children } = props;
+        const classMatch = /language-([a-zA-Z0-9_-]+)(?:\s+([a-zA-Z0-9_-]+))?/.exec(className || '');
+        const lang = classMatch ? classMatch[1].toLowerCase() : '';
+        const metaExtra = (classMatch?.[2] || node?.data?.meta || node?.meta || '').trim().toUpperCase();
+        const rawCode = String(children).replace(/\n$/, '');
+
+        const isMermaid =
+          [
+            'mermaid',
+            'flowchart',
+            'graph',
+            'diagram',
+            'sequence',
+            'sequencediagram',
+            'classdiagram',
+            'statediagram',
+            'erdiagram',
+            'gantt',
+            'pie',
+            'journey',
+            'gitgraph',
+            'mindmap',
+            'timeline',
+            'architecture',
+          ].includes(lang) ||
+          /^(?:flowchart|graph|sequenceDiagram|classDiagram|stateDiagram(?:-v2)?|erDiagram|gantt|pie|journey|gitGraph|mindmap|timeline|architecture-beta|quadrantChart|sankey-beta|xychart-beta|block-beta)\b/i.test(
+            rawCode.trim().replace(/^---[\s\S]*?---\s*/, '').replace(/^%%.*$/gm, '').trim()
+          );
+
+        if (isMermaid) {
+          let finalChart = rawCode;
+          const stripped = rawCode.trim().replace(/^---[\s\S]*?---\s*/, '').replace(/^%%.*$/gm, '').trim();
+          const hasTypeHeader = /^(?:flowchart|graph|sequenceDiagram|classDiagram(?:-v2)?|stateDiagram(?:-v2)?|erDiagram|gantt|pie|journey|gitGraph|mindmap|timeline|architecture(?:-beta)?|quadrantChart|sankey-beta|xychart-beta|block-beta|packet-beta|kanban|zenuml|c4(?:Context|Container|Component|Dynamic|Deployment))\b/i.test(stripped);
+
+          if (!hasTypeHeader) {
+            let orientation = ['TD', 'TB', 'LR', 'RL', 'BT'].includes(metaExtra) ? metaExtra : 'TD';
+            if (orientation === 'TD' && (/\b(?:LR|horizontal)\b/i.test(className || '') || /\b(?:LR|horizontal)\b/i.test(rawCode))) {
+              orientation = 'LR';
+            }
+            if (lang === 'graph') {
+              finalChart = `graph ${orientation}\n${rawCode}`;
+            } else if (lang === 'sequence' || lang === 'sequencediagram') {
+              finalChart = `sequenceDiagram\n${rawCode}`;
+            } else if (lang === 'class' || lang === 'classdiagram') {
+              finalChart = `classDiagram\n${rawCode}`;
+            } else if (lang === 'state' || lang === 'statediagram') {
+              finalChart = `stateDiagram-v2\n${rawCode}`;
+            } else if (lang === 'er' || lang === 'erdiagram') {
+              finalChart = `erDiagram\n${rawCode}`;
+            } else {
+              finalChart = `flowchart ${orientation}\n${rawCode}`;
+            }
+          }
+          return <MermaidDiagram key={finalChart} chart={finalChart} />;
+        }
+
+        const isInline = inline || (!classMatch && !String(children).includes('\n'));
+        if (isInline) {
+          return (
+            <code
+              className="bg-muted text-foreground px-1.5 py-0.5 rounded text-sm font-mono border border-border"
+              {...props}
+            >
+              {children}
+            </code>
+          );
+        }
+        return (
+          <div className="relative group my-4 not-prose">
+            <CodeHighlight
+              code={rawCode}
+              language={lang || 'javascript'}
+            />
+            <Button
+              variant="ghost"
+              size="sm"
+              className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity bg-background/80 hover:bg-muted text-foreground border border-border shadow-xs"
+              onClick={() => {
+                navigator.clipboard.writeText(rawCode);
+                showToast.success('Code copied to clipboard!');
+              }}
+            >
+              Copy
+            </Button>
+          </div>
+        );
+      },
+    }),
+    []
+  );
 
   const containerMaxWidthClass =
     maxWidth === 'full'
@@ -555,240 +809,7 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
             <div className="prose dark:prose-invert prose-sm sm:prose-base lg:prose-lg max-w-none prose-headings:scroll-mt-20">
               <ReactMarkdown
                 remarkPlugins={[remarkGfm]}
-                components={{
-                  h1: ({
-                    children,
-                    ...props
-                  }: {
-                    children?: React.ReactNode;
-                    [key: string]: any;
-                  }) => (
-                    <h1
-                      id={String(children)
-                        .toLowerCase()
-                        .replace(/[^a-z0-9\s-]/g, '')
-                        .replace(/\s+/g, '-')}
-                      className="scroll-mt-20"
-                      {...props}
-                    >
-                      {children}
-                    </h1>
-                  ),
-                  h2: ({
-                    children,
-                    ...props
-                  }: {
-                    children?: React.ReactNode;
-                    [key: string]: any;
-                  }) => (
-                    <h2
-                      id={String(children)
-                        .toLowerCase()
-                        .replace(/[^a-z0-9\s-]/g, '')
-                        .replace(/\s+/g, '-')}
-                      className="scroll-mt-20"
-                      {...props}
-                    >
-                      {children}
-                    </h2>
-                  ),
-                  h3: ({
-                    children,
-                    ...props
-                  }: {
-                    children?: React.ReactNode;
-                    [key: string]: any;
-                  }) => (
-                    <h3
-                      id={String(children)
-                        .toLowerCase()
-                        .replace(/[^a-z0-9\s-]/g, '')
-                        .replace(/\s+/g, '-')}
-                      className="scroll-mt-20"
-                      {...props}
-                    >
-                      {children}
-                    </h3>
-                  ),
-                  hr: (props: any) => <hr className="my-8 border-border" {...props} />,
-                  a: ({ href, children, ...props }: any) => (
-                    <a
-                      href={href}
-                      className="text-primary-600 dark:text-primary-400 font-medium underline underline-offset-2 hover:text-primary-700 dark:hover:text-primary-300 transition-colors"
-                      target={href?.startsWith('http') ? '_blank' : undefined}
-                      rel={href?.startsWith('http') ? 'noopener noreferrer' : undefined}
-                      {...props}
-                    >
-                      {children}
-                    </a>
-                  ),
-                  table: ({ children, ...props }: any) => (
-                    <div className="w-full overflow-x-auto my-6 border border-border rounded-xl shadow-xs not-prose bg-card/60">
-                      <table className="w-full text-left border-collapse text-sm" {...props}>
-                        {children}
-                      </table>
-                    </div>
-                  ),
-                  thead: ({ children, ...props }: any) => (
-                    <thead
-                      className="bg-muted/80 text-foreground font-semibold border-b border-border text-xs uppercase tracking-wider"
-                      {...props}
-                    >
-                      {children}
-                    </thead>
-                  ),
-                  th: ({ children, ...props }: any) => (
-                    <th
-                      className="px-4 py-3 font-semibold text-foreground border-b border-border"
-                      {...props}
-                    >
-                      {children}
-                    </th>
-                  ),
-                  td: ({ children, ...props }: any) => (
-                    <td
-                      className="px-4 py-3 border-b border-border/50 text-foreground/90 text-sm leading-normal"
-                      {...props}
-                    >
-                      {children}
-                    </td>
-                  ),
-                  tr: ({ children, ...props }: any) => (
-                    <tr
-                      className="hover:bg-muted/40 transition-colors last:border-0"
-                      {...props}
-                    >
-                      {children}
-                    </tr>
-                  ),
-                  blockquote: ({ children, ...props }: any) => {
-                    const alert = parseAlertBlockquote(children);
-                    if (alert) {
-                      const { config, content } = alert;
-                      const IconComponent = config.icon;
-                      return (
-                        <div
-                          className={`my-6 rounded-xl border-l-4 ${config.borderClass} ${config.bgClass} p-4 sm:p-5 not-prose shadow-xs transition-colors`}
-                        >
-                          <div className="flex items-center gap-2 mb-2">
-                            <IconComponent className={`w-4 h-4 sm:w-5 sm:h-5 shrink-0 ${config.iconClass}`} />
-                            <span className={`text-xs sm:text-sm font-bold uppercase tracking-wider ${config.iconClass}`}>
-                              {config.title}
-                            </span>
-                          </div>
-                          <div
-                            className={`text-sm sm:text-base leading-relaxed ${config.textClass} space-y-2 [&>p]:m-0 [&>p]:leading-relaxed`}
-                          >
-                            {content}
-                          </div>
-                        </div>
-                      );
-                    }
-
-                    return (
-                      <blockquote
-                        className="border-l-4 border-primary-500/80 bg-muted/30 dark:bg-muted/15 pl-4 pr-3 py-2.5 my-5 rounded-r-lg italic text-foreground/90 not-prose text-sm sm:text-base leading-relaxed"
-                        {...props}
-                      >
-                        {children}
-                      </blockquote>
-                    );
-                  },
-                  pre: ({ children }: any) => <>{children}</>,
-                  code: (props: {
-                    node?: any;
-                    inline?: boolean;
-                    className?: string;
-                    children?: React.ReactNode;
-                  }) => {
-                    const { node, inline, className, children } = props;
-                    const classMatch = /language-([a-zA-Z0-9_-]+)(?:\s+([a-zA-Z0-9_-]+))?/.exec(className || '');
-                    const lang = classMatch ? classMatch[1].toLowerCase() : '';
-                    const metaExtra = (classMatch?.[2] || node?.data?.meta || node?.meta || '').trim().toUpperCase();
-                    const rawCode = String(children).replace(/\n$/, '');
-
-                    const isMermaid =
-                      [
-                        'mermaid',
-                        'flowchart',
-                        'graph',
-                        'diagram',
-                        'sequence',
-                        'sequencediagram',
-                        'classdiagram',
-                        'statediagram',
-                        'erdiagram',
-                        'gantt',
-                        'pie',
-                        'journey',
-                        'gitgraph',
-                        'mindmap',
-                        'timeline',
-                        'architecture',
-                      ].includes(lang) ||
-                      /^(?:flowchart|graph|sequenceDiagram|classDiagram|stateDiagram(?:-v2)?|erDiagram|gantt|pie|journey|gitGraph|mindmap|timeline|architecture-beta|quadrantChart|sankey-beta|xychart-beta|block-beta)\b/i.test(
-                        rawCode.trim().replace(/^---[\s\S]*?---\s*/, '').replace(/^%%.*$/gm, '').trim()
-                      );
-
-                    if (isMermaid) {
-                      let finalChart = rawCode;
-                      const stripped = rawCode.trim().replace(/^---[\s\S]*?---\s*/, '').replace(/^%%.*$/gm, '').trim();
-                      const hasTypeHeader = /^(?:flowchart|graph|sequenceDiagram|classDiagram(?:-v2)?|stateDiagram(?:-v2)?|erDiagram|gantt|pie|journey|gitGraph|mindmap|timeline|architecture(?:-beta)?|quadrantChart|sankey-beta|xychart-beta|block-beta|packet-beta|kanban|zenuml|c4(?:Context|Container|Component|Dynamic|Deployment))\b/i.test(stripped);
-
-                      if (!hasTypeHeader) {
-                        let orientation = ['TD', 'TB', 'LR', 'RL', 'BT'].includes(metaExtra) ? metaExtra : 'TD';
-                        if (orientation === 'TD' && (/\b(?:LR|horizontal)\b/i.test(className || '') || /\b(?:LR|horizontal)\b/i.test(rawCode))) {
-                          orientation = 'LR';
-                        }
-                        if (lang === 'graph') {
-                          finalChart = `graph ${orientation}\n${rawCode}`;
-                        } else if (lang === 'sequence' || lang === 'sequencediagram') {
-                          finalChart = `sequenceDiagram\n${rawCode}`;
-                        } else if (lang === 'class' || lang === 'classdiagram') {
-                          finalChart = `classDiagram\n${rawCode}`;
-                        } else if (lang === 'state' || lang === 'statediagram') {
-                          finalChart = `stateDiagram-v2\n${rawCode}`;
-                        } else if (lang === 'er' || lang === 'erdiagram') {
-                          finalChart = `erDiagram\n${rawCode}`;
-                        } else {
-                          finalChart = `flowchart ${orientation}\n${rawCode}`;
-                        }
-                      }
-                      return <MermaidDiagram chart={finalChart} />;
-                    }
-
-                    const isInline = inline || (!classMatch && !String(children).includes('\n'));
-                    if (isInline) {
-                      return (
-                        <code
-                          className="bg-muted text-foreground px-1.5 py-0.5 rounded text-sm font-mono border border-border"
-                          {...props}
-                        >
-                          {children}
-                        </code>
-                      );
-                    }
-                    return (
-                      <div className="relative group my-4 not-prose">
-                        <CodeHighlight
-                          code={rawCode}
-                          language={lang || 'javascript'}
-                        />
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity bg-background/80 hover:bg-muted text-foreground border border-border shadow-xs"
-                          onClick={() => {
-                            navigator.clipboard.writeText(rawCode);
-                            showToast.success('Code copied to clipboard!');
-                          }}
-                        >
-                          Copy
-                        </Button>
-                      </div>
-                    );
-                  },
-                }}
+                components={markdownComponents}
               >
                 {post.content}
               </ReactMarkdown>

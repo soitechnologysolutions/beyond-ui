@@ -36,6 +36,199 @@ export interface MermaidDiagramProps {
 // Global cached promise for loading Mermaid
 let mermaidPromise: Promise<any> | null = null;
 
+// Global in-memory cache for rendered Mermaid SVGs: key = `${isDark ? 'dark' : 'light'}::${normalizedChart}`
+const mermaidSvgCache = new Map<string, string>();
+const inFlightRenders = new Map<string, Promise<string>>();
+const MAX_CACHE_SIZE = 250;
+
+/** Checks if the document currently has dark mode enabled */
+export function isCurrentDarkMode(): boolean {
+  return (
+    typeof document !== 'undefined' &&
+    document.documentElement.classList.contains('dark')
+  );
+}
+
+/** Computes cache key for a chart and theme mode */
+export function getMermaidCacheKey(normalizedChart: string, isDark: boolean): string {
+  return `${isDark ? 'dark' : 'light'}::${normalizedChart}`;
+}
+
+/** Retrieves a cached Mermaid SVG if present */
+export function getCachedMermaidSvg(chart: string, isDark: boolean): string | undefined {
+  const normalized = normalizeMermaidChart(chart);
+  return mermaidSvgCache.get(getMermaidCacheKey(normalized, isDark));
+}
+
+/** Stores a rendered Mermaid SVG in memory cache */
+export function setCachedMermaidSvg(chart: string, isDark: boolean, svg: string): void {
+  const normalized = normalizeMermaidChart(chart);
+  const key = getMermaidCacheKey(normalized, isDark);
+  if (mermaidSvgCache.size >= MAX_CACHE_SIZE) {
+    const firstKey = mermaidSvgCache.keys().next().value;
+    if (firstKey) mermaidSvgCache.delete(firstKey);
+  }
+  mermaidSvgCache.set(key, svg);
+}
+
+/** Clears the in-memory SVG cache and in-flight render queue (useful in testing) */
+export function clearMermaidCache(): void {
+  mermaidSvgCache.clear();
+  inFlightRenders.clear();
+}
+
+// Serialized queue for Mermaid rendering to prevent concurrent DOM collision during SVG calculation
+let renderQueueTail = Promise.resolve();
+
+function enqueueMermaidRender<T>(fn: () => Promise<T>): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    renderQueueTail = renderQueueTail
+      .then(async () => {
+        try {
+          const result = await fn();
+          resolve(result);
+        } catch (err) {
+          reject(err);
+        }
+      })
+      .catch((err) => {
+        console.error('[MermaidDiagram] Queue processing error:', err);
+      });
+  });
+}
+
+/**
+ * Pre-renders an array of Mermaid diagrams into the in-memory SVG cache in the background.
+ * Uses requestIdleCallback (or setTimeout fallback) so initial page interaction is never blocked.
+ */
+export function preloadMermaidDiagrams(charts: string[], isDark?: boolean): void {
+  if (typeof window === 'undefined' || !Array.isArray(charts) || charts.length === 0) return;
+  const dark = isDark !== undefined ? isDark : isCurrentDarkMode();
+
+  const runWarmup = () => {
+    charts.forEach((raw) => {
+      if (!raw || !raw.trim()) return;
+      const normalized = normalizeMermaidChart(raw.trim());
+      const cacheKey = getMermaidCacheKey(normalized, dark);
+      if (!mermaidSvgCache.has(cacheKey) && !inFlightRenders.has(cacheKey)) {
+        renderMermaidSvg(normalized, dark).catch(() => {});
+      }
+    });
+  };
+
+  if (typeof (window as any).requestIdleCallback === 'function') {
+    (window as any).requestIdleCallback(runWarmup, { timeout: 1200 });
+  } else {
+    setTimeout(runWarmup, 80);
+  }
+}
+
+/**
+ * Renders a normalized Mermaid chart definition to an SVG string.
+ * Checks and updates the global in-memory cache, and deduplicates in-flight calls.
+ */
+export async function renderMermaidSvg(normalizedChart: string, isDark: boolean): Promise<string> {
+  if (!normalizedChart || !normalizedChart.trim()) return '';
+
+  const cacheKey = getMermaidCacheKey(normalizedChart, isDark);
+  const existing = mermaidSvgCache.get(cacheKey);
+  if (existing) return existing;
+
+  const inFlight = inFlightRenders.get(cacheKey);
+  if (inFlight) return inFlight;
+
+  const renderPromise = enqueueMermaidRender(async () => {
+    // Re-check cache after queue turn
+    const cachedAfterQueue = mermaidSvgCache.get(cacheKey);
+    if (cachedAfterQueue) return cachedAfterQueue;
+
+    const mermaid = await getMermaidInstance();
+    if (!mermaid) {
+      throw new Error('Mermaid renderer is not available in this environment');
+    }
+
+    mermaid.initialize({
+      startOnLoad: false,
+      securityLevel: 'loose',
+      fontFamily: 'Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+      theme: isDark ? 'dark' : 'default',
+      themeVariables: isDark
+        ? {
+            darkMode: true,
+            background: 'transparent',
+            primaryColor: '#6366f1',
+            primaryTextColor: '#f8fafc',
+            primaryBorderColor: '#818cf8',
+            lineColor: '#94a3b8',
+            secondaryColor: '#1e293b',
+            tertiaryColor: '#0f172a',
+            mainBkg: '#1e293b',
+            nodeBorder: '#6366f1',
+            nodeTextColor: '#f8fafc',
+            titleColor: '#f1f5f9',
+            edgeLabelBackground: '#0f172a',
+            actorBkg: '#1e293b',
+            actorBorder: '#6366f1',
+            actorTextColor: '#f8fafc',
+            signalColor: '#cbd5e1',
+            signalTextColor: '#f8fafc',
+            labelBoxBkgColor: '#1e293b',
+            labelBoxBorderColor: '#475569',
+            labelTextColor: '#f8fafc',
+            loopTextColor: '#f8fafc',
+            noteBkgColor: '#1e293b',
+            noteBorderColor: '#6366f1',
+            noteTextColor: '#f8fafc',
+          }
+        : {
+            darkMode: false,
+            background: 'transparent',
+            primaryColor: '#4f46e5',
+            primaryTextColor: '#0f172a',
+            primaryBorderColor: '#6366f1',
+            lineColor: '#64748b',
+            secondaryColor: '#f8fafc',
+            tertiaryColor: '#ffffff',
+            mainBkg: '#ffffff',
+            nodeBorder: '#4f46e5',
+            nodeTextColor: '#0f172a',
+            titleColor: '#0f172a',
+            edgeLabelBackground: '#ffffff',
+            actorBkg: '#f8fafc',
+            actorBorder: '#4f46e5',
+            actorTextColor: '#0f172a',
+            signalColor: '#475569',
+            signalTextColor: '#0f172a',
+            labelBoxBkgColor: '#ffffff',
+            labelBoxBorderColor: '#cbd5e1',
+            labelTextColor: '#0f172a',
+            loopTextColor: '#0f172a',
+            noteBkgColor: '#f8fafc',
+            noteBorderColor: '#4f46e5',
+            noteTextColor: '#0f172a',
+          },
+    });
+
+    const uniqueRenderId = `mermaid-svg-${Math.random().toString(36).substring(2, 9)}`;
+    const result = await mermaid.render(uniqueRenderId, normalizedChart);
+    const rawSvg = typeof result === 'string' ? result : result.svg;
+
+    // Clean up temporary DOM artifacts if mermaid created any
+    if (typeof document !== 'undefined') {
+      const strayEl = document.getElementById(`d${uniqueRenderId}`);
+      if (strayEl) strayEl.remove();
+    }
+
+    setCachedMermaidSvg(normalizedChart, isDark, rawSvg);
+    return rawSvg;
+  }).finally(() => {
+    inFlightRenders.delete(cacheKey);
+  });
+
+  inFlightRenders.set(cacheKey, renderPromise);
+  return renderPromise;
+}
+
 async function getMermaidInstance(): Promise<any> {
   if (typeof window === 'undefined') return null;
   if ((window as any).mermaid) return (window as any).mermaid;
@@ -180,11 +373,15 @@ export const MermaidDiagram: React.FC<MermaidDiagramProps> = ({
   className = '',
   defaultView = 'diagram',
 }) => {
-  const rawId = useId();
-  const cleanId = rawId.replace(/[^a-zA-Z0-9_-]/g, 'm');
-  const [svgContent, setSvgContent] = useState<string>('');
+  const cleanChart = chart.trim();
+  const normalizedChart = useMemo(() => normalizeMermaidChart(cleanChart), [cleanChart]);
+  const isDarkInitial = isCurrentDarkMode();
+  const initialCacheKey = getMermaidCacheKey(normalizedChart, isDarkInitial);
+  const initialSvg = mermaidSvgCache.get(initialCacheKey) || '';
+
+  const [svgContent, setSvgContent] = useState<string>(initialSvg);
   const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState<boolean>(true);
+  const [loading, setLoading] = useState<boolean>(!initialSvg);
   const [viewMode, setViewMode] = useState<'diagram' | 'code'>(defaultView);
   const [copied, setCopied] = useState<boolean>(false);
   const [zoom, setZoom] = useState<number>(100);
@@ -194,8 +391,45 @@ export const MermaidDiagram: React.FC<MermaidDiagramProps> = ({
   const [isDragging, setIsDragging] = useState<boolean>(false);
   const [isExportingPng, setIsExportingPng] = useState<boolean>(false);
 
+  const wrapperRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const fullscreenCanvasRef = useRef<HTMLDivElement>(null);
+  const isRenderedRef = useRef<boolean>(!!initialSvg);
+
+  // Viewport lookahead with generous 1000px margin and freezeOnceVisible: true
+  // Prevents diagrams from loading only at the exact scroll boundary, and guarantees
+  // diagrams NEVER unload or re-spin when leaving and re-entering the viewport.
+  const [isVisible, setIsVisible] = useState<boolean>(() => !!initialSvg);
+
+  useEffect(() => {
+    if (isVisible) return;
+
+    const node = wrapperRef.current;
+    if (!node || typeof window === 'undefined' || !('IntersectionObserver' in window)) {
+      setIsVisible(true);
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            setIsVisible(true);
+            observer.disconnect();
+            break;
+          }
+        }
+      },
+      {
+        rootMargin: '1000px 0px 1000px 0px',
+        threshold: 0,
+      }
+    );
+
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [isVisible]);
+
   const dragRef = useRef<{
     isDragging: boolean;
     startX: number;
@@ -221,129 +455,88 @@ export const MermaidDiagram: React.FC<MermaidDiagramProps> = ({
     initialPanY: 0,
   });
 
-  const cleanChart = chart.trim();
-  const normalizedChart = useMemo(() => normalizeMermaidChart(cleanChart), [cleanChart]);
   const extractedTitle = extractDiagramTitle(normalizedChart);
   const diagramType = detectDiagramType(normalizedChart);
   const effectiveTitle = title || extractedTitle || diagramType;
 
-  const renderDiagram = async () => {
-    if (!normalizedChart) return;
-    setLoading(true);
-    setError(null);
-
-    try {
-      const mermaid = await getMermaidInstance();
-      if (!mermaid) {
-        throw new Error('Mermaid renderer is not available in this environment');
-      }
-
-      const isDark =
-        typeof document !== 'undefined' &&
-        document.documentElement.classList.contains('dark');
-
-      mermaid.initialize({
-        startOnLoad: false,
-        securityLevel: 'loose',
-        fontFamily: 'Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
-        theme: isDark ? 'dark' : 'default',
-        themeVariables: isDark
-          ? {
-              darkMode: true,
-              background: 'transparent',
-              primaryColor: '#6366f1',
-              primaryTextColor: '#f8fafc',
-              primaryBorderColor: '#818cf8',
-              lineColor: '#94a3b8',
-              secondaryColor: '#1e293b',
-              tertiaryColor: '#0f172a',
-              mainBkg: '#1e293b',
-              nodeBorder: '#6366f1',
-              nodeTextColor: '#f8fafc',
-              titleColor: '#f1f5f9',
-              edgeLabelBackground: '#0f172a',
-              actorBkg: '#1e293b',
-              actorBorder: '#6366f1',
-              actorTextColor: '#f8fafc',
-              signalColor: '#cbd5e1',
-              signalTextColor: '#f8fafc',
-              labelBoxBkgColor: '#1e293b',
-              labelBoxBorderColor: '#475569',
-              labelTextColor: '#f8fafc',
-              loopTextColor: '#f8fafc',
-              noteBkgColor: '#1e293b',
-              noteBorderColor: '#6366f1',
-              noteTextColor: '#f8fafc',
-            }
-          : {
-              darkMode: false,
-              background: 'transparent',
-              primaryColor: '#4f46e5',
-              primaryTextColor: '#0f172a',
-              primaryBorderColor: '#6366f1',
-              lineColor: '#64748b',
-              secondaryColor: '#f8fafc',
-              tertiaryColor: '#ffffff',
-              mainBkg: '#ffffff',
-              nodeBorder: '#4f46e5',
-              nodeTextColor: '#0f172a',
-              titleColor: '#0f172a',
-              edgeLabelBackground: '#ffffff',
-              actorBkg: '#f8fafc',
-              actorBorder: '#4f46e5',
-              actorTextColor: '#0f172a',
-              signalColor: '#475569',
-              signalTextColor: '#0f172a',
-              labelBoxBkgColor: '#ffffff',
-              labelBoxBorderColor: '#cbd5e1',
-              labelTextColor: '#0f172a',
-              loopTextColor: '#0f172a',
-              noteBkgColor: '#f8fafc',
-              noteBorderColor: '#4f46e5',
-              noteTextColor: '#0f172a',
-            },
-      });
-
-      const uniqueRenderId = `mermaid-svg-${cleanId}-${Math.random().toString(36).substring(2, 8)}`;
-      const result = await mermaid.render(uniqueRenderId, normalizedChart);
-      const rawSvg = typeof result === 'string' ? result : result.svg;
-
-      // Clean up temporary DOM artifacts if mermaid created any
-      if (typeof document !== 'undefined') {
-        const strayEl = document.getElementById(`d${uniqueRenderId}`);
-        if (strayEl) strayEl.remove();
-      }
-
-      setSvgContent(rawSvg);
-    } catch (err: any) {
-      console.warn('[MermaidDiagram] Rendering warning/error:', err);
-      setError(err?.message || 'Unable to render Mermaid diagram.');
-      // Auto-fallback to code view if rendering fails so users see content
-      setViewMode('code');
-    } finally {
-      setLoading(false);
-    }
-  };
-
   useEffect(() => {
-    renderDiagram();
+    if (!normalizedChart) return;
 
-    // Re-render when dark mode toggles on documentElement
+    const currentDark = isCurrentDarkMode();
+    const cacheKey = getMermaidCacheKey(normalizedChart, currentDark);
+    const cached = mermaidSvgCache.get(cacheKey);
+
+    if (cached) {
+      setSvgContent(cached);
+      setLoading(false);
+      setError(null);
+      isRenderedRef.current = true;
+    } else if (!isVisible) {
+      // Defer rendering until viewport lookahead triggers or background warmup runs
+      return;
+    }
+
+    let isCancelled = false;
+
+    const doRender = async (silent = false) => {
+      const dark = isCurrentDarkMode();
+      const key = getMermaidCacheKey(normalizedChart, dark);
+      const readySvg = mermaidSvgCache.get(key);
+      if (readySvg) {
+        setSvgContent(readySvg);
+        setLoading(false);
+        setError(null);
+        isRenderedRef.current = true;
+        return;
+      }
+
+      if (!silent) {
+        setLoading(true);
+      }
+      setError(null);
+
+      try {
+        const svg = await renderMermaidSvg(normalizedChart, dark);
+        if (!isCancelled) {
+          setSvgContent(svg);
+          setLoading(false);
+          isRenderedRef.current = true;
+        }
+      } catch (err: any) {
+        if (!isCancelled) {
+          console.warn('[MermaidDiagram] Rendering warning/error:', err);
+          setError(err?.message || 'Unable to render Mermaid diagram.');
+          setViewMode('code');
+          setLoading(false);
+        }
+      }
+    };
+
+    doRender(isRenderedRef.current);
+
+    // Re-render smoothly when dark mode toggles on documentElement without blanking
     if (typeof document !== 'undefined') {
-      const observer = new MutationObserver((mutations) => {
+      const mutationObserver = new MutationObserver((mutations) => {
         for (const m of mutations) {
           if (m.type === 'attributes' && m.attributeName === 'class') {
-            renderDiagram();
+            doRender(true);
           }
         }
       });
-      observer.observe(document.documentElement, {
+      mutationObserver.observe(document.documentElement, {
         attributes: true,
         attributeFilter: ['class'],
       });
-      return () => observer.disconnect();
+      return () => {
+        isCancelled = true;
+        mutationObserver.disconnect();
+      };
     }
-  }, [normalizedChart]);
+
+    return () => {
+      isCancelled = true;
+    };
+  }, [normalizedChart, isVisible]);
 
   // Fit diagram to fullscreen viewport
   const handleFitToScreen = useCallback(() => {
@@ -630,6 +823,7 @@ export const MermaidDiagram: React.FC<MermaidDiagramProps> = ({
   return (
     <>
       <div
+        ref={wrapperRef}
         className={`group/diagram relative my-6 not-prose rounded-xl border border-border bg-card/60 dark:bg-card/40 backdrop-blur-xs shadow-xs overflow-hidden transition-all ${className}`}
       >
         {/* Top Header / Action Toolbar */}
@@ -760,11 +954,11 @@ export const MermaidDiagram: React.FC<MermaidDiagramProps> = ({
           )}
 
           {viewMode === 'diagram' && !error ? (
-            loading ? (
-              <div className="flex items-center justify-center min-h-[140px] text-xs text-muted-foreground">
-                <div className="flex items-center gap-2">
+            loading && !svgContent ? (
+              <div className="flex flex-col items-center justify-center min-h-[160px] p-6 text-xs text-muted-foreground bg-muted/20 rounded-lg border border-dashed border-border/60 animate-pulse">
+                <div className="flex items-center gap-2.5">
                   <div className="w-4 h-4 border-2 border-primary-500 border-t-transparent rounded-full animate-spin" />
-                  <span>Rendering {diagramType}...</span>
+                  <span className="font-medium text-foreground/80">Rendering {diagramType}...</span>
                 </div>
               </div>
             ) : (
