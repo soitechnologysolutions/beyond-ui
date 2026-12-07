@@ -111,3 +111,28 @@ export interface BlogTocOptions {
   tocTitle?: string;
   maxHeadingLevel?: number;
 }
+
+export interface BlogNewsletterSubscribeResult {
+  success: boolean;
+  message?: string;
+  alreadySubscribed?: boolean;
+}
+
+export type BlogNewsletterSubscribeFn = (
+  email: string
+) => Promise<BlogNewsletterSubscribeResult | void> | void;
+
+export interface BlogNewsletterProps {
+  title?: string;
+  description?: string;
+  placeholder?: string;
+  buttonText?: string;
+  successTitle?: string;
+  successMessage?: string;
+  onSubscribe?: BlogNewsletterSubscribeFn;
+  loading?: boolean;
+  variant?: 'card' | 'inline' | 'banner';
+  className?: string;
+  compact?: boolean;
+}
+

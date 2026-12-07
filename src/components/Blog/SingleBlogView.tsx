@@ -39,6 +39,7 @@ import { useBlogNavigation } from './hooks/useBlogNavigation';
 import { BlogCommentSection } from './BlogCommentSection';
 import { BlogSidebar } from './BlogSidebar';
 import { BlogTableOfContents } from './BlogTableOfContents';
+import { BlogNewsletterCard } from './BlogNewsletterCard';
 import { useBlogLayout } from './BlogLayout';
 import { cn } from '../../utils/cn';
 import type {
@@ -47,6 +48,7 @@ import type {
   BlogComment,
   BlogAttachment,
   BlogTocOptions,
+  BlogNewsletterSubscribeFn,
 } from './types';
 import { sampleBlogPosts } from './data/sampleData';
 
@@ -67,6 +69,12 @@ export interface SingleBlogViewProps extends BlogTocOptions {
   className?: string;
   maxWidth?: '7xl' | 'full' | 'none';
   noPadding?: boolean;
+  onSubscribeNewsletter?: BlogNewsletterSubscribeFn;
+  showNewsletter?: boolean;
+  newsletterTitle?: string;
+  newsletterDescription?: string;
+  newsletterPlaceholder?: string;
+  newsletterButtonText?: string;
 }
 
 function formatFileSize(bytes?: number): string {
@@ -189,6 +197,12 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
   defaultMobileTocOpen,
   tocTitle,
   maxHeadingLevel,
+  onSubscribeNewsletter,
+  showNewsletter = true,
+  newsletterTitle,
+  newsletterDescription,
+  newsletterPlaceholder,
+  newsletterButtonText,
 }) => {
   const layoutContext = useBlogLayout();
   const effectiveShowToc = showTableOfContents ?? layoutContext?.showTableOfContents ?? true;
@@ -889,6 +903,20 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
             </footer>
           </article>
 
+          {/* Mobile / Inline Newsletter Subscription (ensures readers on small screens can subscribe) */}
+          {showNewsletter && (
+            <div className={isAbove('lg') ? 'hidden' : 'block my-6 sm:my-8'}>
+              <BlogNewsletterCard
+                variant="inline"
+                title={newsletterTitle}
+                description={newsletterDescription}
+                placeholder={newsletterPlaceholder}
+                buttonText={newsletterButtonText}
+                onSubscribe={onSubscribeNewsletter}
+              />
+            </div>
+          )}
+
           {/* Comments Section */}
           <BlogCommentSection
             postId={post.id}
@@ -924,6 +952,12 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
               allPosts={sourcePosts}
               categories={categories}
               onPostClick={onPostClick}
+              onSubscribeNewsletter={onSubscribeNewsletter}
+              showNewsletter={showNewsletter}
+              newsletterTitle={newsletterTitle}
+              newsletterDescription={newsletterDescription}
+              newsletterPlaceholder={newsletterPlaceholder}
+              newsletterButtonText={newsletterButtonText}
             />
           </div>
         )}

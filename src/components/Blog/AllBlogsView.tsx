@@ -28,7 +28,8 @@ import {
 } from '../Modal';
 import { useBreakpoint } from '../../hooks/useBreakpoint';
 import { useBlog } from './hooks/useBlog';
-import type { BlogPost, BlogFilters, BlogCategory } from './types';
+import { BlogNewsletterCard } from './BlogNewsletterCard';
+import type { BlogPost, BlogFilters, BlogCategory, BlogNewsletterSubscribeFn } from './types';
 import { sampleBlogCategories } from './data/sampleData';
 
 export interface AllBlogsViewProps {
@@ -44,6 +45,12 @@ export interface AllBlogsViewProps {
   className?: string;
   maxWidth?: '7xl' | 'full' | 'none';
   noPadding?: boolean;
+  onSubscribeNewsletter?: BlogNewsletterSubscribeFn;
+  showNewsletter?: boolean;
+  newsletterTitle?: string;
+  newsletterDescription?: string;
+  newsletterPlaceholder?: string;
+  newsletterButtonText?: string;
 }
 
 export const AllBlogsView: React.FC<AllBlogsViewProps> = ({
@@ -59,6 +66,12 @@ export const AllBlogsView: React.FC<AllBlogsViewProps> = ({
   className = '',
   maxWidth = '7xl',
   noPadding = false,
+  onSubscribeNewsletter,
+  showNewsletter = true,
+  newsletterTitle,
+  newsletterDescription,
+  newsletterPlaceholder,
+  newsletterButtonText,
 }) => {
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
   const [showFilters, setShowFilters] = useState(false);
@@ -691,6 +704,20 @@ export const AllBlogsView: React.FC<AllBlogsViewProps> = ({
           )}
         </div>
       </div>
+
+      {/* Directory Newsletter Subscription Banner */}
+      {showNewsletter && (
+        <div className="mt-12 sm:mt-16">
+          <BlogNewsletterCard
+            variant="banner"
+            title={newsletterTitle}
+            description={newsletterDescription}
+            placeholder={newsletterPlaceholder}
+            buttonText={newsletterButtonText}
+            onSubscribe={onSubscribeNewsletter}
+          />
+        </div>
+      )}
 
       {/* Mobile Filters Modal */}
       <Modal open={showFilters && isBelow('lg')} onOpenChange={setShowFilters}>

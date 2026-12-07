@@ -1,15 +1,17 @@
 export default {
   testEnvironment: 'jsdom',
   setupFilesAfterEnv: ['<rootDir>/tests/setup.ts'],
-  moduleNameMapping: {
+  moduleDirectories: [
+    'node_modules',
+    '<rootDir>/node_modules/@testing-library/react/node_modules',
+    '<rootDir>/../spa/spa-frontend/node_modules',
+  ],
+  moduleNameMapper: {
     '^@/(.*)$': '<rootDir>/src/$1',
   },
   transform: {
-    '^.+\\.(ts|tsx)$': ['ts-jest', {
-      useESM: true,
-    }],
+    '^.+\\.(ts|tsx|js|jsx)$': 'babel-jest',
   },
-  extensionsToTreatAsEsm: ['.ts', '.tsx'],
   moduleFileExtensions: ['ts', 'tsx', 'js', 'jsx'],
   testMatch: [
     '<rootDir>/tests/**/*.(test|spec).(ts|tsx|js)',

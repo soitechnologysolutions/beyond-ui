@@ -5,6 +5,7 @@ export * from './BlogSidebar';
 export * from './BlogTableOfContents';
 export * from './BlogLayout';
 export * from './BlogCommentSection';
+export * from './BlogNewsletterCard';
 export * from './BlogShowcase';
 export * from './hooks';
 export * from '../Diagram/MermaidDiagram';

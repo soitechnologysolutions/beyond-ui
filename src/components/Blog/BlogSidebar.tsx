@@ -7,7 +7,8 @@ import { useBreakpoint } from '../../hooks/useBreakpoint';
 import { cn } from '../../utils/cn';
 import { useBlogNavigation } from './hooks/useBlogNavigation';
 import { BlogTableOfContents } from './BlogTableOfContents';
-import type { BlogPost, BlogCategory } from './types';
+import { BlogNewsletterCard } from './BlogNewsletterCard';
+import type { BlogPost, BlogCategory, BlogNewsletterSubscribeFn } from './types';
 import { sampleBlogPosts, sampleBlogCategories } from './data/sampleData';
 
 export interface BlogSidebarProps {
@@ -22,6 +23,12 @@ export interface BlogSidebarProps {
   hideOnMobile?: boolean;
   tocTitle?: string;
   maxHeadingLevel?: number;
+  onSubscribeNewsletter?: BlogNewsletterSubscribeFn;
+  showNewsletter?: boolean;
+  newsletterTitle?: string;
+  newsletterDescription?: string;
+  newsletterPlaceholder?: string;
+  newsletterButtonText?: string;
 }
 
 export const BlogSidebar: React.FC<BlogSidebarProps> = ({
@@ -36,6 +43,12 @@ export const BlogSidebar: React.FC<BlogSidebarProps> = ({
   hideOnMobile = false,
   tocTitle = 'Table of Contents',
   maxHeadingLevel = 4,
+  onSubscribeNewsletter,
+  showNewsletter = true,
+  newsletterTitle,
+  newsletterDescription,
+  newsletterPlaceholder,
+  newsletterButtonText,
 }) => {
   const { tableOfContents, activeSection, scrollToSection, generateTableOfContents } =
     useBlogNavigation();
@@ -216,29 +229,15 @@ export const BlogSidebar: React.FC<BlogSidebarProps> = ({
       )}
 
       {/* Newsletter Signup */}
-      {isAbove('lg') && (
-        <Card className="border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900">
-          <CardHeader>
-            <CardTitle className="text-base text-gray-900 dark:text-gray-100">
-              Stay Updated
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="text-sm text-gray-600 dark:text-gray-400 mb-4">
-              Get the latest wellness insights and articles delivered right to your inbox.
-            </p>
-            <div className="space-y-3">
-              <input
-                type="email"
-                placeholder="Enter your email"
-                className="w-full px-3 py-2 text-sm border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 transition-colors"
-              />
-              <Button variant="primary" className="w-full" size="sm">
-                Subscribe
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
+      {showNewsletter && isAbove('lg') && (
+        <BlogNewsletterCard
+          title={newsletterTitle}
+          description={newsletterDescription}
+          placeholder={newsletterPlaceholder}
+          buttonText={newsletterButtonText}
+          onSubscribe={onSubscribeNewsletter}
+          variant="card"
+        />
       )}
     </div>
   );
