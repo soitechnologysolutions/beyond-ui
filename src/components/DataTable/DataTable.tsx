@@ -581,6 +581,10 @@ export const DataTable = <T extends Record<string, any>>({
     );
   }
 
+  if (!Array.isArray(columns) || (!Array.isArray(dataSource) && !Array.isArray((props as any).data))) {
+    return <div className="text-gray-500 p-4 text-center">Loading table data...</div>;
+  }
+
   return (
     <div className={cn("w-full", className)}>
       {title && <div className="mb-4">{title()}</div>}

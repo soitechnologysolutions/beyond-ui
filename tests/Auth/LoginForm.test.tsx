@@ -32,7 +32,7 @@ describe('LoginForm', () => {
     renderWithAuth(<LoginForm onSuccess={mockOnSuccess} />);
     
     expect(screen.getByLabelText(/email address/i)).toBeInTheDocument();
-    expect(screen.getByLabelText(/password/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/^password/i, { selector: 'input' })).toBeInTheDocument();
     expect(screen.getByRole('checkbox', { name: /remember me/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /sign in/i })).toBeInTheDocument();
   });
@@ -69,7 +69,7 @@ describe('LoginForm', () => {
     const user = userEvent.setup();
     renderWithAuth(<LoginForm onSuccess={mockOnSuccess} />);
     
-    const passwordInput = screen.getByLabelText(/password/i);
+    const passwordInput = screen.getByLabelText(/^password/i, { selector: 'input' });
     const toggleButton = screen.getByLabelText(/show password/i);
     
     expect(passwordInput).toHaveAttribute('type', 'password');
@@ -100,7 +100,7 @@ describe('LoginForm', () => {
     renderWithAuth(<LoginForm onSuccess={mockOnSuccess} />);
     
     const emailInput = screen.getByLabelText(/email address/i);
-    const passwordInput = screen.getByLabelText(/password/i);
+    const passwordInput = screen.getByLabelText(/^password/i, { selector: 'input' });
     
     expect(emailInput).toHaveAttribute('type', 'email');
     expect(passwordInput).toHaveAttribute('type', 'password');

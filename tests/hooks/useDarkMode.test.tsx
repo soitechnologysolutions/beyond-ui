@@ -9,6 +9,10 @@ const localStorageMock = {
   clear: jest.fn(),
 };
 global.localStorage = localStorageMock as any;
+Object.defineProperty(window, 'localStorage', {
+  value: localStorageMock,
+  writable: true,
+});
 
 describe('useDarkMode', () => {
   beforeEach(() => {

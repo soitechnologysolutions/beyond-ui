@@ -49,6 +49,7 @@ import {
 import { BlogSidebar } from './BlogSidebar';
 import { BlogTableOfContents } from './BlogTableOfContents';
 import { BlogNewsletterCard } from './BlogNewsletterCard';
+import { BlogPdfViewerModal } from './BlogPdfViewerModal';
 import { useBlogLayout } from './BlogLayout';
 import { cn } from '../../utils/cn';
 import type {
@@ -352,6 +353,8 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
   const attachments: BlogAttachment[] = Array.isArray(post.attachments)
     ? post.attachments
     : [];
+
+  const [previewPdfAttachment, setPreviewPdfAttachment] = useState<BlogAttachment | null>(null);
 
   const containerMaxWidthClass =
     maxWidth === 'full'
@@ -698,9 +701,10 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
                     className?: string;
                     children?: React.ReactNode;
                   }) => {
-                    const { inline, className, children } = props;
-                    const match = /language-(\w+)/.exec(className || '');
-                    const lang = match ? match[1].toLowerCase() : '';
+                    const { node, inline, className, children } = props;
+                    const classMatch = /language-([a-zA-Z0-9_-]+)(?:\s+([a-zA-Z0-9_-]+))?/.exec(className || '');
+                    const lang = classMatch ? classMatch[1].toLowerCase() : '';
+                    const metaExtra = (classMatch?.[2] || node?.data?.meta || node?.meta || '').trim().toUpperCase();
                     const rawCode = String(children).replace(/\n$/, '');
 
                     const isMermaid =
@@ -727,10 +731,33 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
                       );
 
                     if (isMermaid) {
-                      return <MermaidDiagram chart={rawCode} />;
+                      let finalChart = rawCode;
+                      const stripped = rawCode.trim().replace(/^---[\s\S]*?---\s*/, '').replace(/^%%.*$/gm, '').trim();
+                      const hasTypeHeader = /^(?:flowchart|graph|sequenceDiagram|classDiagram(?:-v2)?|stateDiagram(?:-v2)?|erDiagram|gantt|pie|journey|gitGraph|mindmap|timeline|architecture(?:-beta)?|quadrantChart|sankey-beta|xychart-beta|block-beta|packet-beta|kanban|zenuml|c4(?:Context|Container|Component|Dynamic|Deployment))\b/i.test(stripped);
+
+                      if (!hasTypeHeader) {
+                        let orientation = ['TD', 'TB', 'LR', 'RL', 'BT'].includes(metaExtra) ? metaExtra : 'TD';
+                        if (orientation === 'TD' && (/\b(?:LR|horizontal)\b/i.test(className || '') || /\b(?:LR|horizontal)\b/i.test(rawCode))) {
+                          orientation = 'LR';
+                        }
+                        if (lang === 'graph') {
+                          finalChart = `graph ${orientation}\n${rawCode}`;
+                        } else if (lang === 'sequence' || lang === 'sequencediagram') {
+                          finalChart = `sequenceDiagram\n${rawCode}`;
+                        } else if (lang === 'class' || lang === 'classdiagram') {
+                          finalChart = `classDiagram\n${rawCode}`;
+                        } else if (lang === 'state' || lang === 'statediagram') {
+                          finalChart = `stateDiagram-v2\n${rawCode}`;
+                        } else if (lang === 'er' || lang === 'erdiagram') {
+                          finalChart = `erDiagram\n${rawCode}`;
+                        } else {
+                          finalChart = `flowchart ${orientation}\n${rawCode}`;
+                        }
+                      }
+                      return <MermaidDiagram chart={finalChart} />;
                     }
 
-                    const isInline = inline || (!match && !String(children).includes('\n'));
+                    const isInline = inline || (!classMatch && !String(children).includes('\n'));
                     if (isInline) {
                       return (
                         <code
@@ -745,7 +772,7 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
                       <div className="relative group my-4 not-prose">
                         <CodeHighlight
                           code={rawCode}
-                          language={match ? match[1] : 'javascript'}
+                          language={lang || 'javascript'}
                         />
                         <Button
                           variant="ghost"
@@ -852,6 +879,61 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
                             <Badge variant="outline">{extBadge}</Badge>
                           </div>
                         </a>
+                      );
+                    }
+
+                    const isPdf =
+                      cat === 'pdf' ||
+                      extBadge === 'PDF' ||
+                      att.mimeType === 'application/pdf' ||
+                      att.url?.toLowerCase().endsWith('.pdf');
+
+                    if (isPdf) {
+                      return (
+                        <div
+                          key={att.id || att.url}
+                          className="group rounded-2xl border border-gray-200 dark:border-gray-800 bg-gray-50/70 dark:bg-gray-900 hover:border-rose-500/50 dark:hover:border-rose-500/50 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-all"
+                        >
+                          <div className="flex items-center gap-3 min-w-0">
+                            <div className="h-10 w-10 rounded-xl bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0 border border-rose-200/50 dark:border-rose-900/40">
+                              <FileText className="h-5 w-5" />
+                            </div>
+                            <div className="min-w-0">
+                              <p className="text-xs sm:text-sm font-bold text-gray-900 dark:text-gray-100 truncate group-hover:text-rose-600 dark:group-hover:text-rose-400">
+                                {att.originalName}
+                              </p>
+                              <div className="flex items-center gap-2 text-[11px] text-gray-500 dark:text-gray-400">
+                                <span className="font-semibold uppercase text-rose-600 dark:text-rose-400">
+                                  PDF
+                                </span>
+                                {att.size ? (
+                                  <>
+                                    <span>•</span>
+                                    <span>{formatFileSize(att.size)}</span>
+                                  </>
+                                ) : null}
+                              </div>
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-2 self-end sm:self-center shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => setPreviewPdfAttachment(att)}
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-xs font-semibold text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700 hover:text-primary-600 dark:hover:text-primary-400 transition-colors shadow-sm"
+                            >
+                              <Eye className="h-3.5 w-3.5" />
+                              Preview
+                            </button>
+                            <a
+                              href={att.url}
+                              download={att.originalName}
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-primary-600 hover:bg-primary-700 text-white text-xs font-semibold transition-colors shadow-sm"
+                            >
+                              <Download className="h-3.5 w-3.5" />
+                              Download
+                            </a>
+                          </div>
+                        </div>
                       );
                     }
 
@@ -1322,6 +1404,13 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
           </div>
         </div>
       )}
+
+      {/* Interactive PDF Document Viewer Modal */}
+      <BlogPdfViewerModal
+        isOpen={Boolean(previewPdfAttachment)}
+        attachment={previewPdfAttachment}
+        onClose={() => setPreviewPdfAttachment(null)}
+      />
     </div>
   );
 };

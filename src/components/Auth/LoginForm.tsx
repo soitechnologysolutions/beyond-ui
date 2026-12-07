@@ -81,7 +81,7 @@ export const LoginForm: React.FC<LoginFormProps> = ({
         )}
 
         {/* Login Form */}
-        <form onSubmit={handleSubmit(handleFormSubmit)} className="space-y-6">
+        <form onSubmit={handleSubmit(handleFormSubmit)} className="space-y-6" noValidate>
           {/* Email Field */}
           <div>
             <label

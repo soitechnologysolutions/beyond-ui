@@ -92,7 +92,7 @@ export const SignupForm: React.FC<SignupFormProps> = ({
         )}
 
         {/* Signup Form */}
-        <form onSubmit={handleSubmit(handleFormSubmit)} className="space-y-6">
+        <form onSubmit={handleSubmit(handleFormSubmit)} className="space-y-6" noValidate>
           {/* Name Field */}
           <div>
             <label

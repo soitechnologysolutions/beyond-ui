@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useId, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useId, useCallback, useMemo } from 'react';
 import { Button } from '../Button';
 import { Badge } from '../Badge';
 import { CodeHighlight } from '../CodeHighlight/CodeHighlight';
@@ -121,6 +121,59 @@ function detectDiagramType(code: string): string {
   return 'Flowchart';
 }
 
+/**
+ * Normalizes Mermaid diagram code to guarantee a valid diagram type declaration header.
+ * If the raw code was passed without an explicit header (e.g. from ```flowchart TD fence or direct node definitions),
+ * this detects the diagram structure and prepends the proper header so Mermaid.js never throws UnknownDiagramError.
+ */
+export function normalizeMermaidChart(code: string, fallbackOrientation = 'TD'): string {
+  if (!code || !code.trim()) return '';
+  const cleanChart = code.trim();
+
+  // Strip YAML frontmatter if present
+  const frontmatterMatch = cleanChart.match(/^---[\s\S]*?---\s*/);
+  const withoutFrontmatter = frontmatterMatch ? cleanChart.slice(frontmatterMatch[0].length) : cleanChart;
+
+  // Strip comments to inspect the first real token
+  const stripped = withoutFrontmatter.replace(/^%%[^\r\n]*$/gm, '').trim();
+
+  // Recognized Mermaid diagram starter keywords
+  const hasTypeHeader = /^(?:flowchart|graph|sequenceDiagram|classDiagram(?:-v2)?|stateDiagram(?:-v2)?|erDiagram|journey|gantt|pie|quadrantChart|requirementDiagram|gitGraph|c4(?:Context|Container|Component|Dynamic|Deployment)|sankey-beta|xychart-beta|block-beta|packet-beta|kanban|architecture(?:-beta)?|mindmap|timeline|zenuml)\b/i.test(stripped);
+
+  if (hasTypeHeader) {
+    return cleanChart;
+  }
+
+  // Detect orientation from comments, title directive, or text hints
+  const isHorizontal = /\b(?:LR|horizontal)\b/i.test(cleanChart) || fallbackOrientation.toUpperCase() === 'LR';
+  const orientation = isHorizontal ? 'LR' : 'TD';
+
+  // Check if diagram is a sequence diagram
+  if (/->>|-->>|activate\b|deactivate\b|autonumber\b/i.test(stripped) && !/-->|subgraph\b/.test(stripped)) {
+    const prefix = 'sequenceDiagram\n';
+    if (frontmatterMatch) {
+      return `${frontmatterMatch[0]}\n${prefix}${withoutFrontmatter}`;
+    }
+    return `${prefix}${cleanChart}`;
+  }
+
+  // Check if diagram is class or ER diagram
+  if (/(\bclass\s+\w+\s*\{|<\|--)/i.test(stripped)) {
+    const prefix = 'classDiagram\n';
+    if (frontmatterMatch) {
+      return `${frontmatterMatch[0]}\n${prefix}${withoutFrontmatter}`;
+    }
+    return `${prefix}${cleanChart}`;
+  }
+
+  // Default to flowchart with detected orientation (TD or LR)
+  const prefix = `flowchart ${orientation}\n`;
+  if (frontmatterMatch) {
+    return `${frontmatterMatch[0]}\n${prefix}${withoutFrontmatter}`;
+  }
+  return `${prefix}${cleanChart}`;
+}
+
 export const MermaidDiagram: React.FC<MermaidDiagramProps> = ({
   chart,
   title,
@@ -169,12 +222,13 @@ export const MermaidDiagram: React.FC<MermaidDiagramProps> = ({
   });
 
   const cleanChart = chart.trim();
-  const extractedTitle = extractDiagramTitle(cleanChart);
-  const diagramType = detectDiagramType(cleanChart);
+  const normalizedChart = useMemo(() => normalizeMermaidChart(cleanChart), [cleanChart]);
+  const extractedTitle = extractDiagramTitle(normalizedChart);
+  const diagramType = detectDiagramType(normalizedChart);
   const effectiveTitle = title || extractedTitle || diagramType;
 
   const renderDiagram = async () => {
-    if (!cleanChart) return;
+    if (!normalizedChart) return;
     setLoading(true);
     setError(null);
 
@@ -251,7 +305,7 @@ export const MermaidDiagram: React.FC<MermaidDiagramProps> = ({
       });
 
       const uniqueRenderId = `mermaid-svg-${cleanId}-${Math.random().toString(36).substring(2, 8)}`;
-      const result = await mermaid.render(uniqueRenderId, cleanChart);
+      const result = await mermaid.render(uniqueRenderId, normalizedChart);
       const rawSvg = typeof result === 'string' ? result : result.svg;
 
       // Clean up temporary DOM artifacts if mermaid created any
@@ -289,7 +343,7 @@ export const MermaidDiagram: React.FC<MermaidDiagramProps> = ({
       });
       return () => observer.disconnect();
     }
-  }, [cleanChart]);
+  }, [normalizedChart]);
 
   // Fit diagram to fullscreen viewport
   const handleFitToScreen = useCallback(() => {
@@ -374,7 +428,7 @@ export const MermaidDiagram: React.FC<MermaidDiagramProps> = ({
 
   const handleCopy = () => {
     if (typeof navigator !== 'undefined' && navigator.clipboard) {
-      navigator.clipboard.writeText(cleanChart);
+      navigator.clipboard.writeText(normalizedChart);
       setCopied(true);
       showToast.success('Mermaid diagram code copied to clipboard!');
       setTimeout(() => setCopied(false), 2000);
@@ -732,7 +786,7 @@ export const MermaidDiagram: React.FC<MermaidDiagramProps> = ({
             )
           ) : (
             <div className="relative">
-              <CodeHighlight code={cleanChart} language="markdown" />
+              <CodeHighlight code={normalizedChart} language="markdown" />
             </div>
           )}
 
