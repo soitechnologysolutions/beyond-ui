@@ -363,25 +363,28 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
                       {children}
                     </h3>
                   ),
+                  pre: ({ children }: any) => <>{children}</>,
                   code: (props: {
+                    node?: any;
                     inline?: boolean;
                     className?: string;
                     children?: React.ReactNode;
                   }) => {
                     const { inline, className, children } = props;
-                    if (inline) {
+                    const match = /language-(\w+)/.exec(className || '');
+                    const isInline = inline || (!match && !String(children).includes('\n'));
+                    if (isInline) {
                       return (
                         <code
-                          className="bg-gray-100 dark:bg-gray-800 text-gray-800 dark:text-gray-200 px-1.5 py-0.5 rounded text-sm font-mono border border-gray-200 dark:border-gray-700"
+                          className="bg-muted text-foreground px-1.5 py-0.5 rounded text-sm font-mono border border-border"
                           {...props}
                         >
                           {children}
                         </code>
                       );
                     }
-                    const match = /language-(\w+)/.exec(className || '');
                     return (
-                      <div className="relative group">
+                      <div className="relative group my-4 not-prose">
                         <CodeHighlight
                           code={String(children).replace(/\n$/, '')}
                           language={match ? match[1] : 'javascript'}
@@ -389,7 +392,7 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
                         <Button
                           variant="ghost"
                           size="sm"
-                          className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity bg-gray-800 hover:bg-gray-700 text-gray-300 border border-gray-600"
+                          className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity bg-background/80 hover:bg-muted text-foreground border border-border shadow-xs"
                           onClick={() => {
                             navigator.clipboard.writeText(String(children));
                             showToast.success('Code copied to clipboard!');
