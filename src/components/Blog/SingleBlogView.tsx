@@ -29,6 +29,8 @@ import {
   AlertTriangle,
   ShieldAlert,
   SmilePlus,
+  Sparkles,
+  X,
 } from 'lucide-react';
 import { Button } from '../Button';
 import { Card, CardContent } from '../Card';
@@ -37,7 +39,13 @@ import { Avatar, AvatarImage, AvatarFallback } from '../Avatar';
 import { useBreakpoint } from '../../hooks/useBreakpoint';
 import { showToast } from '../Toast';
 import { useBlogNavigation } from './hooks/useBlogNavigation';
-import { BlogCommentSection, AVAILABLE_BLOG_REACTIONS } from './BlogCommentSection';
+import {
+  BlogCommentSection,
+  AVAILABLE_BLOG_REACTIONS,
+  isStickerReaction,
+  getStickerUrlFromReaction,
+  SAMPLE_STICKERS,
+} from './BlogCommentSection';
 import { BlogSidebar } from './BlogSidebar';
 import { BlogTableOfContents } from './BlogTableOfContents';
 import { BlogNewsletterCard } from './BlogNewsletterCard';
@@ -63,15 +71,30 @@ export interface SingleBlogViewProps extends BlogTocOptions {
   onPostClick?: (post: BlogPost) => void;
   onLikePost?: (postId: string) => void;
   onSharePost?: (postId: string, platform: string) => void;
-  onAddComment?: (content: string, parentId?: string) => Promise<void>;
+  onAddComment?: (
+    content: string,
+    parentId?: string,
+    stickerUrl?: string,
+    mediaUrl?: string
+  ) => Promise<void>;
   onLikeComment?: (commentId: string) => void;
   onDislikeComment?: (commentId: string) => void;
   onReportComment?: (commentId: string) => void;
   currentUserId?: string | number;
   currentUserRole?: string;
+  currentUserName?: string;
+  currentUserAvatar?: string;
   onTogglePostReaction?: (postId: string, emoji: string) => void;
   onToggleCommentReaction?: (commentId: string, emoji: string) => void;
   onDeleteComment?: (commentId: string) => Promise<void>;
+  onUploadMedia?: (file: File) => Promise<string>;
+  renderEmojiStickerPicker?: (props: {
+    isOpen: boolean;
+    onClose: () => void;
+    onSelectEmoji: (emoji: string) => void;
+    onSelectSticker: (sticker: { url?: string; imageUrl?: string; name?: string }) => void;
+    initialTab?: 'emojis' | 'stickers';
+  }) => React.ReactNode;
   className?: string;
   maxWidth?: '7xl' | 'full' | 'none';
   noPadding?: boolean;
@@ -196,9 +219,13 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
   onReportComment,
   currentUserId,
   currentUserRole,
+  currentUserName,
+  currentUserAvatar,
   onTogglePostReaction,
   onToggleCommentReaction,
   onDeleteComment,
+  onUploadMedia,
+  renderEmojiStickerPicker,
   className = '',
   maxWidth = '7xl',
   noPadding = false,
@@ -286,6 +313,9 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
   const [showReactionPicker, setShowReactionPicker] = useState(false);
   const reactionPickerRef = useRef<HTMLDivElement>(null);
 
+  const [showPostStickerPicker, setShowPostStickerPicker] = useState(false);
+  const postStickerPickerRef = useRef<HTMLDivElement>(null);
+
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
       if (
@@ -294,14 +324,20 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
       ) {
         setShowReactionPicker(false);
       }
+      if (
+        postStickerPickerRef.current &&
+        !postStickerPickerRef.current.contains(event.target as Node)
+      ) {
+        setShowPostStickerPicker(false);
+      }
     };
-    if (showReactionPicker) {
+    if (showReactionPicker || showPostStickerPicker) {
       document.addEventListener('mousedown', handleClickOutside);
     }
     return () => {
       document.removeEventListener('mousedown', handleClickOutside);
     };
-  }, [showReactionPicker]);
+  }, [showReactionPicker, showPostStickerPicker]);
 
   const isPostLiked = Boolean(post?.hasLiked || post?.isLiked || post?.userReaction);
 
@@ -946,6 +982,86 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
                             </button>
                           );
                         })}
+
+                        <div className="w-[1px] h-5 bg-gray-200 dark:bg-gray-700 mx-0.5" />
+
+                        {/* Sticker picker trigger button */}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setShowReactionPicker(false);
+                            setShowPostStickerPicker(true);
+                          }}
+                          className="p-1.5 rounded-full hover:scale-125 transition-transform duration-150 text-amber-500 hover:bg-amber-50 dark:hover:bg-amber-950/30"
+                          title="React with sticker"
+                        >
+                          <Sparkles className="w-5 h-5" />
+                        </button>
+                      </div>
+                    )}
+
+                    {/* Post Sticker Picker Drawer / Popover */}
+                    {showPostStickerPicker && (
+                      <div
+                        ref={postStickerPickerRef}
+                        className="absolute bottom-full mb-2 right-0 z-30"
+                      >
+                        {renderEmojiStickerPicker ? (
+                          renderEmojiStickerPicker({
+                            isOpen: showPostStickerPicker,
+                            onClose: () => setShowPostStickerPicker(false),
+                            onSelectEmoji: emoji => {
+                              onTogglePostReaction?.(post.id, emoji);
+                              setShowPostStickerPicker(false);
+                            },
+                            onSelectSticker: sticker => {
+                              const sUrl = sticker.url || sticker.imageUrl;
+                              if (sUrl) {
+                                onTogglePostReaction?.(post.id, `sticker:${sUrl}`);
+                              }
+                              setShowPostStickerPicker(false);
+                            },
+                            initialTab: 'stickers',
+                          })
+                        ) : (
+                          <div className="p-3 bg-white dark:bg-gray-800 rounded-2xl shadow-2xl border border-gray-200 dark:border-gray-700 w-64">
+                            <div className="flex items-center justify-between mb-2">
+                              <span className="text-xs font-semibold text-gray-700 dark:text-gray-300">
+                                React with a Sticker
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => setShowPostStickerPicker(false)}
+                                className="p-1 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 rounded"
+                              >
+                                <X className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                            <div className="grid grid-cols-4 gap-2">
+                              {SAMPLE_STICKERS.map((st, i) => (
+                                <button
+                                  key={st.url || i}
+                                  type="button"
+                                  onClick={() => {
+                                    onTogglePostReaction?.(post.id, `sticker:${st.url}`);
+                                    setShowPostStickerPicker(false);
+                                  }}
+                                  className="p-1 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-700/60 transition-transform hover:scale-110 flex flex-col items-center gap-1 group"
+                                  title={st.name}
+                                >
+                                  <img
+                                    src={st.url}
+                                    alt={st.name}
+                                    className="w-10 h-10 object-contain rounded-lg shadow-sm"
+                                  />
+                                  <span className="text-[10px] text-gray-500 dark:text-gray-400 truncate max-w-full">
+                                    {st.name}
+                                  </span>
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        )}
                       </div>
                     )}
 
@@ -967,13 +1083,27 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
                         isPostLiked && 'bg-danger-500 hover:bg-danger-600 border-danger-500 text-white'
                       )}
                     >
-                      <Heart
-                        className={cn(
-                          'h-4 w-4 mr-2',
-                          isPostLiked && 'fill-white text-white'
-                        )}
-                      />
-                      {isPostLiked ? (post.userReaction ? `${post.userReaction} Liked` : 'Liked') : 'Like'}
+                      {isPostLiked && post.userReaction && isStickerReaction(post.userReaction) ? (
+                        <img
+                          src={getStickerUrlFromReaction(post.userReaction)}
+                          alt="sticker"
+                          className="w-4 h-4 object-contain rounded mr-2 inline-block"
+                        />
+                      ) : (
+                        <Heart
+                          className={cn(
+                            'h-4 w-4 mr-2',
+                            isPostLiked && 'fill-white text-white'
+                          )}
+                        />
+                      )}
+                      {isPostLiked
+                        ? post.userReaction
+                          ? isStickerReaction(post.userReaction)
+                            ? 'Reacted'
+                            : `${post.userReaction} Liked`
+                          : 'Liked'
+                        : 'Like'}
                     </Button>
 
                     {/* Emoji Reaction Trigger */}
@@ -1024,19 +1154,28 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
                                   : String(u?.userId) === String(currentUserId)
                               )
                           );
+                        const isSticker = isStickerReaction(reaction.emoji);
                         return (
                           <button
                             key={reaction.emoji}
                             type="button"
                             onClick={() => onTogglePostReaction?.(post.id, reaction.emoji)}
                             className={cn(
-                              'inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium transition-all duration-150 border',
+                              'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium transition-all duration-150 border',
                               isUserReacted
                                 ? 'bg-primary-50 dark:bg-primary-950/40 border-primary-300 dark:border-primary-700 text-primary-700 dark:text-primary-300 ring-1 ring-primary-400'
                                 : 'bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700/60'
                             )}
                           >
-                            <span>{reaction.emoji}</span>
+                            {isSticker ? (
+                              <img
+                                src={getStickerUrlFromReaction(reaction.emoji)}
+                                alt="sticker"
+                                className="w-4 h-4 object-contain rounded"
+                              />
+                            ) : (
+                              <span>{reaction.emoji}</span>
+                            )}
                             <span>{reaction.count}</span>
                           </button>
                         );
@@ -1067,12 +1206,16 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
             initialComments={externalComments}
             currentUserId={currentUserId}
             currentUserRole={currentUserRole}
+            currentUserName={currentUserName}
+            currentUserAvatar={currentUserAvatar}
             onAddComment={onAddComment}
             onLikeComment={onLikeComment}
             onDislikeComment={onDislikeComment}
             onReportComment={onReportComment}
             onToggleCommentReaction={onToggleCommentReaction}
             onDeleteComment={onDeleteComment}
+            onUploadMedia={onUploadMedia}
+            renderEmojiStickerPicker={renderEmojiStickerPicker}
           />
         </div>
 

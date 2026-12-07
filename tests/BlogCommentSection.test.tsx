@@ -192,4 +192,118 @@ describe('BlogCommentSection Component', () => {
     await user.click(deleteBtn);
     expect(handleDeleteComment).toHaveBeenCalledWith('c1');
   });
+
+  it('allows picking a sticker from built-in picker and submits comment with stickerUrl', async () => {
+    const user = userEvent.setup();
+    const handleAddComment = jest.fn().mockResolvedValue(undefined);
+
+    render(
+      <BlogCommentSection
+        postId="post-1"
+        initialComments={[]}
+        currentUserId="user-100"
+        onAddComment={handleAddComment}
+      />
+    );
+
+    // Open emoji/sticker picker
+    const pickerTrigger = screen.getByTitle('Insert emoji or sticker');
+    await user.click(pickerTrigger);
+
+    // Switch to Stickers tab
+    const stickersTabBtn = screen.getByRole('button', { name: /^stickers$/i });
+    await user.click(stickersTabBtn);
+
+    // Select Sparkles sticker
+    const sparklesSticker = screen.getByRole('button', { name: /sparkles/i });
+    await user.click(sparklesSticker);
+
+    // Sticker preview chip should be displayed
+    expect(screen.getByText('Sparkles')).toBeInTheDocument();
+
+    // Type comment text
+    const textarea = screen.getByPlaceholderText(/Share your thoughts/i);
+    await user.type(textarea, 'Amazing article!');
+
+    // Submit comment
+    const submitBtn = screen.getByRole('button', { name: /post comment/i });
+    await user.click(submitBtn);
+
+    expect(handleAddComment).toHaveBeenCalledWith(
+      'Amazing article!',
+      undefined,
+      expect.stringContaining('images.unsplash.com')
+    );
+  });
+
+  it('handles media upload and allows removing attached media', async () => {
+    const user = userEvent.setup();
+    const handleUploadMedia = jest.fn().mockResolvedValue('https://storage.example.com/blog-comments/chart.png');
+    const handleAddComment = jest.fn().mockResolvedValue(undefined);
+
+    render(
+      <BlogCommentSection
+        postId="post-1"
+        initialComments={[]}
+        currentUserId="user-100"
+        onUploadMedia={handleUploadMedia}
+        onAddComment={handleAddComment}
+      />
+    );
+
+    const fileInput = document.querySelector('input[type="file"]') as HTMLInputElement;
+    expect(fileInput).toBeInTheDocument();
+
+    const file = new File(['dummy content'], 'chart.png', { type: 'image/png' });
+    await user.upload(fileInput, file);
+
+    expect(handleUploadMedia).toHaveBeenCalledWith(file);
+
+    // Attached file preview should appear
+    expect(await screen.findByText('chart.png')).toBeInTheDocument();
+
+    // Remove attached media
+    const removeMediaBtn = screen.getByTitle('Remove attachment');
+    await user.click(removeMediaBtn);
+
+    expect(screen.queryByText('chart.png')).not.toBeInTheDocument();
+  });
+
+  it('renders sticker reactions as image thumbnails in reaction capsules', () => {
+    const commentWithStickerReaction: BlogComment = {
+      id: 'c-sticker',
+      postId: 'post-1',
+      userId: 'user-300',
+      content: 'Loving the vibe here!',
+      createdAt: new Date().toISOString(),
+      userReaction: 'sticker:https://cdn.example.com/zen-bloom.png',
+      reactions: [
+        {
+          emoji: 'sticker:https://cdn.example.com/zen-bloom.png',
+          count: 4,
+          users: ['user-100', 'user-200'],
+        },
+      ],
+      author: {
+        name: 'Clara Oswald',
+        role: 'Wellness Director',
+      },
+    };
+
+    render(
+      <BlogCommentSection
+        postId="post-1"
+        initialComments={[commentWithStickerReaction]}
+        currentUserId="user-100"
+      />
+    );
+
+    const stickerImg = screen.getByRole('img', { name: /reaction/i });
+    expect(stickerImg).toBeInTheDocument();
+    expect(stickerImg).toHaveAttribute(
+      'src',
+      'https://cdn.example.com/zen-bloom.png'
+    );
+    expect(screen.getByText('4')).toBeInTheDocument();
+  });
 });

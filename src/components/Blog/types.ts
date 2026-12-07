@@ -80,6 +80,7 @@ export interface BlogComment {
   userReaction?: string | null;
   stickerUrl?: string;
   mediaUrl?: string;
+  attachments?: BlogAttachment[];
   isModerated: boolean;
   isReported: boolean;
   replies?: BlogComment[];

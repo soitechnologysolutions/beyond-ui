@@ -12,7 +12,12 @@ export interface UseCommentsReturn {
   comments: BlogComment[];
   loading: boolean;
   error: string | null;
-  addComment: (content: string, parentId?: string, stickerUrl?: string) => Promise<void>;
+  addComment: (
+    content: string,
+    parentId?: string,
+    stickerUrl?: string,
+    mediaUrl?: string
+  ) => Promise<void>;
   likeComment: (commentId: string) => void;
   dislikeComment: (commentId: string) => void;
   reportComment: (commentId: string) => void;
@@ -79,7 +84,12 @@ export const useComments = ({
   }, [comments]);
 
   const addComment = useCallback(
-    async (content: string, parentId?: string, stickerUrl?: string) => {
+    async (
+      content: string,
+      parentId?: string,
+      stickerUrl?: string,
+      mediaUrl?: string
+    ) => {
       setLoading(true);
       setError(null);
 
@@ -96,6 +106,7 @@ export const useComments = ({
           },
           content,
           stickerUrl,
+          mediaUrl,
           createdAt: new Date().toISOString(),
           likes: 0,
           dislikes: 0,
