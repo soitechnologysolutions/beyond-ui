@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useId } from 'react';
+import React, { useState, useEffect, useRef, useId, useCallback } from 'react';
 import { Button } from '../Button';
 import { Badge } from '../Badge';
 import { CodeHighlight } from '../CodeHighlight/CodeHighlight';
@@ -13,12 +13,13 @@ import {
   ZoomOut,
   RotateCcw,
   AlertTriangle,
-  Layers,
   Maximize2,
-  Minimize2,
   Download,
+  Image as ImageIcon,
   X,
   Move,
+  Maximize,
+  Sparkles,
 } from 'lucide-react';
 
 export interface MermaidDiagramProps {
@@ -76,21 +77,48 @@ async function getMermaidInstance(): Promise<any> {
   return mermaidPromise;
 }
 
+/** Extracts user-defined title from Mermaid comments or frontmatter */
+function extractDiagramTitle(code: string): string | null {
+  // 1. Frontmatter title: ---\ntitle: "My Diagram"\n---
+  const frontmatterMatch = code.match(/^---\s*\n[\s\S]*?title:\s*["']?([^"'\n\r]+)["']?[\s\S]*?\n---/i);
+  if (frontmatterMatch && frontmatterMatch[1]) {
+    return frontmatterMatch[1].trim();
+  }
+  // 2. Mermaid accTitle: accTitle: "My Diagram"
+  const accTitleMatch = code.match(/accTitle:\s*["']?([^"'\n\r]+)["']?/i);
+  if (accTitleMatch && accTitleMatch[1]) {
+    return accTitleMatch[1].trim();
+  }
+  // 3. Comment directive: %% title: My Diagram or %% [My Diagram]
+  const commentMatch = code.match(/^%%\s*(?:title:|\s*\[)([^\]\n\r]+)\]?/im);
+  if (commentMatch && commentMatch[1]) {
+    return commentMatch[1].trim();
+  }
+  return null;
+}
+
 /** Detects diagram type for user-friendly badge display */
 function detectDiagramType(code: string): string {
   const trimmed = code.trim().toLowerCase();
-  if (trimmed.startsWith('flowchart') || trimmed.startsWith('graph')) return 'Flowchart';
-  if (trimmed.startsWith('sequencediagram')) return 'Sequence Diagram';
-  if (trimmed.startsWith('classdiagram')) return 'Class Diagram';
-  if (trimmed.startsWith('statediagram')) return 'State Diagram';
-  if (trimmed.startsWith('erdiagram')) return 'ER Diagram';
-  if (trimmed.startsWith('gantt')) return 'Gantt Chart';
-  if (trimmed.startsWith('pie')) return 'Pie Chart';
-  if (trimmed.startsWith('journey')) return 'User Journey';
-  if (trimmed.startsWith('gitgraph')) return 'Git Graph';
-  if (trimmed.startsWith('mindmap')) return 'Mindmap';
-  if (trimmed.startsWith('timeline')) return 'Timeline';
-  return 'Architecture Diagram';
+  // Strip comments or frontmatter before keyword inspection
+  const stripped = trimmed.replace(/^---[\s\S]*?---\s*/, '').replace(/^%%.*$/gm, '').trim();
+  if (stripped.startsWith('flowchart') || stripped.startsWith('graph')) return 'Flowchart';
+  if (stripped.startsWith('sequencediagram')) return 'Sequence Diagram';
+  if (stripped.startsWith('classdiagram')) return 'Class Diagram';
+  if (stripped.startsWith('statediagram')) return 'State Diagram';
+  if (stripped.startsWith('erdiagram')) return 'ER Diagram';
+  if (stripped.startsWith('gantt')) return 'Gantt Chart';
+  if (stripped.startsWith('pie')) return 'Pie Chart';
+  if (stripped.startsWith('journey')) return 'User Journey';
+  if (stripped.startsWith('gitgraph')) return 'Git Graph';
+  if (stripped.startsWith('mindmap')) return 'Mindmap';
+  if (stripped.startsWith('timeline')) return 'Timeline';
+  if (stripped.startsWith('architecture')) return 'Architecture';
+  if (stripped.startsWith('quadrantchart')) return 'Quadrant Chart';
+  if (stripped.startsWith('sankey')) return 'Sankey Diagram';
+  if (stripped.startsWith('xychart')) return 'XY Chart';
+  if (stripped.startsWith('block')) return 'Block Diagram';
+  return 'Flowchart';
 }
 
 export const MermaidDiagram: React.FC<MermaidDiagramProps> = ({
@@ -111,6 +139,7 @@ export const MermaidDiagram: React.FC<MermaidDiagramProps> = ({
   const [fullscreenZoom, setFullscreenZoom] = useState<number>(100);
   const [pan, setPan] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
   const [isDragging, setIsDragging] = useState<boolean>(false);
+  const [isExportingPng, setIsExportingPng] = useState<boolean>(false);
 
   const containerRef = useRef<HTMLDivElement>(null);
   const fullscreenCanvasRef = useRef<HTMLDivElement>(null);
@@ -140,7 +169,9 @@ export const MermaidDiagram: React.FC<MermaidDiagramProps> = ({
   });
 
   const cleanChart = chart.trim();
+  const extractedTitle = extractDiagramTitle(cleanChart);
   const diagramType = detectDiagramType(cleanChart);
+  const effectiveTitle = title || extractedTitle || diagramType;
 
   const renderDiagram = async () => {
     if (!cleanChart) return;
@@ -260,12 +291,66 @@ export const MermaidDiagram: React.FC<MermaidDiagramProps> = ({
     }
   }, [cleanChart]);
 
+  // Fit diagram to fullscreen viewport
+  const handleFitToScreen = useCallback(() => {
+    setPan({ x: 0, y: 0 });
+    if (!fullscreenCanvasRef.current) {
+      setFullscreenZoom(100);
+      return;
+    }
+    const svgEl = fullscreenCanvasRef.current.querySelector('svg');
+    if (!svgEl) {
+      setFullscreenZoom(100);
+      return;
+    }
+
+    try {
+      const canvasRect = fullscreenCanvasRef.current.getBoundingClientRect();
+      const viewBox = svgEl.getAttribute('viewBox');
+      let svgW = 0;
+      let svgH = 0;
+
+      if (viewBox) {
+        const parts = viewBox.split(/[\s,]+/).map(parseFloat);
+        if (parts.length === 4 && parts[2] > 0 && parts[3] > 0) {
+          svgW = parts[2];
+          svgH = parts[3];
+        }
+      }
+
+      if (!svgW || !svgH) {
+        const rect = svgEl.getBoundingClientRect();
+        svgW = rect.width;
+        svgH = rect.height;
+      }
+
+      if (svgW > 0 && svgH > 0 && canvasRect.width > 0 && canvasRect.height > 0) {
+        const padding = 64;
+        const scaleX = (canvasRect.width - padding) / svgW;
+        const scaleY = (canvasRect.height - padding) / svgH;
+        const optimalScale = Math.min(scaleX, scaleY);
+        // Clamp scale nicely between 30% and 200%
+        const fitPercent = Math.round(Math.min(Math.max(optimalScale * 100, 30), 200));
+        setFullscreenZoom(fitPercent);
+      } else {
+        setFullscreenZoom(100);
+      }
+    } catch {
+      setFullscreenZoom(100);
+    }
+  }, []);
+
   // Lock body scroll and register keyboard navigation when in fullscreen mode
   useEffect(() => {
     if (!isFullscreen) return;
 
     const originalOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
+
+    // Auto-fit diagram on opening fullscreen
+    const timer = setTimeout(() => {
+      handleFitToScreen();
+    }, 50);
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -274,18 +359,18 @@ export const MermaidDiagram: React.FC<MermaidDiagramProps> = ({
         setFullscreenZoom((prev) => Math.min(prev + 20, 300));
       } else if (e.key === '-') {
         setFullscreenZoom((prev) => Math.max(prev - 20, 30));
-      } else if (e.key === '0') {
-        setFullscreenZoom(100);
-        setPan({ x: 0, y: 0 });
+      } else if (e.key === '0' || e.key === 'f' || e.key === 'F') {
+        handleFitToScreen();
       }
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => {
+      clearTimeout(timer);
       document.body.style.overflow = originalOverflow;
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [isFullscreen]);
+  }, [isFullscreen, handleFitToScreen]);
 
   const handleCopy = () => {
     if (typeof navigator !== 'undefined' && navigator.clipboard) {
@@ -299,10 +384,14 @@ export const MermaidDiagram: React.FC<MermaidDiagramProps> = ({
   const handleDownloadSvg = () => {
     if (!svgContent || typeof document === 'undefined') return;
     try {
-      const blob = new Blob([svgContent], { type: 'image/svg+xml;charset=utf-8' });
+      let exportableSvg = svgContent;
+      if (!exportableSvg.includes('xmlns="http://www.w3.org/2000/svg"')) {
+        exportableSvg = exportableSvg.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ');
+      }
+      const blob = new Blob([exportableSvg], { type: 'image/svg+xml;charset=utf-8' });
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
-      const filename = `${(title || diagramType).toLowerCase().replace(/[^a-z0-9_-]/g, '-') || 'diagram'}.svg`;
+      const filename = `${effectiveTitle.toLowerCase().replace(/[^a-z0-9_-]/g, '-') || 'diagram'}.svg`;
       link.href = url;
       link.download = filename;
       document.body.appendChild(link);
@@ -312,6 +401,98 @@ export const MermaidDiagram: React.FC<MermaidDiagramProps> = ({
       showToast.success(`Diagram exported as ${filename}`);
     } catch (err: any) {
       showToast.error('Failed to export diagram SVG.');
+    }
+  };
+
+  const handleDownloadPng = async () => {
+    if (!svgContent || typeof document === 'undefined') return;
+    setIsExportingPng(true);
+    try {
+      const isDark = document.documentElement.classList.contains('dark');
+      let exportableSvg = svgContent;
+      if (!exportableSvg.includes('xmlns="http://www.w3.org/2000/svg"')) {
+        exportableSvg = exportableSvg.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ');
+      }
+
+      const parser = new DOMParser();
+      const svgDoc = parser.parseFromString(exportableSvg, 'image/svg+xml');
+      const svgEl = svgDoc.querySelector('svg');
+      if (!svgEl) throw new Error('SVG element not found in rendered content');
+
+      let width = parseFloat(svgEl.getAttribute('width') || '0');
+      let height = parseFloat(svgEl.getAttribute('height') || '0');
+      const viewBox = svgEl.getAttribute('viewBox');
+
+      if ((!width || !height) && viewBox) {
+        const parts = viewBox.split(/[\s,]+/).map(parseFloat);
+        if (parts.length === 4 && parts[2] > 0 && parts[3] > 0) {
+          width = parts[2];
+          height = parts[3];
+        }
+      }
+
+      if (!width || !height) {
+        width = 1200;
+        height = 800;
+      }
+
+      // 2x scale for Retina sharpness
+      const scale = 2;
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(width * scale);
+      canvas.height = Math.round(height * scale);
+      const ctx = canvas.getContext('2d');
+      if (!ctx) throw new Error('Canvas 2D context unavailable');
+
+      // Fill background to prevent transparent text loss in dark/light mode
+      ctx.fillStyle = isDark ? '#090d16' : '#ffffff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      const svgBlob = new Blob([exportableSvg], { type: 'image/svg+xml;charset=utf-8' });
+      const URLObj = window.URL || window.webkitURL || window;
+      const blobUrl = URLObj.createObjectURL(svgBlob);
+
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.onload = () => {
+        try {
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          URLObj.revokeObjectURL(blobUrl);
+
+          canvas.toBlob((blob) => {
+            if (!blob) {
+              showToast.error('Failed to generate PNG image.');
+              setIsExportingPng(false);
+              return;
+            }
+            const pngUrl = URLObj.createObjectURL(blob);
+            const link = document.createElement('a');
+            const filename = `${effectiveTitle.toLowerCase().replace(/[^a-z0-9_-]/g, '-') || 'diagram'}.png`;
+            link.download = filename;
+            link.href = pngUrl;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URLObj.revokeObjectURL(pngUrl);
+            showToast.success(`Diagram exported as ${filename}`);
+            setIsExportingPng(false);
+          }, 'image/png');
+        } catch (canvasErr) {
+          URLObj.revokeObjectURL(blobUrl);
+          setIsExportingPng(false);
+          showToast.error('Failed to rasterize diagram.');
+        }
+      };
+      img.onerror = () => {
+        URLObj.revokeObjectURL(blobUrl);
+        setIsExportingPng(false);
+        showToast.error('Failed to render SVG onto canvas.');
+      };
+      img.src = blobUrl;
+    } catch (err: any) {
+      console.error('[MermaidDiagram] PNG Export Error:', err);
+      setIsExportingPng(false);
+      showToast.error('Failed to export PNG.');
     }
   };
 
@@ -327,10 +508,6 @@ export const MermaidDiagram: React.FC<MermaidDiagramProps> = ({
 
   const handleFullscreenZoomIn = () => setFullscreenZoom((prev) => Math.min(prev + 20, 300));
   const handleFullscreenZoomOut = () => setFullscreenZoom((prev) => Math.max(prev - 20, 30));
-  const handleResetFullscreen = () => {
-    setFullscreenZoom(100);
-    setPan({ x: 0, y: 0 });
-  };
 
   // Drag handlers for fullscreen canvas
   const handleMouseDown = (e: React.MouseEvent) => {
@@ -399,17 +576,17 @@ export const MermaidDiagram: React.FC<MermaidDiagramProps> = ({
   return (
     <>
       <div
-        className={`relative my-6 not-prose rounded-xl border border-border bg-card/60 dark:bg-card/40 backdrop-blur-xs shadow-xs overflow-hidden transition-all ${className}`}
+        className={`group/diagram relative my-6 not-prose rounded-xl border border-border bg-card/60 dark:bg-card/40 backdrop-blur-xs shadow-xs overflow-hidden transition-all ${className}`}
       >
         {/* Top Header / Action Toolbar */}
         <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 bg-muted/40 border-b border-border text-xs sm:text-sm">
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 min-w-0">
             <Workflow className="w-4 h-4 text-primary-600 dark:text-primary-400 shrink-0" />
-            <span className="font-semibold text-foreground tracking-tight">
-              {title || diagramType}
+            <span className="font-semibold text-foreground tracking-tight truncate max-w-[200px] sm:max-w-md">
+              {effectiveTitle}
             </span>
-            <Badge variant="outline" className="text-[10px] uppercase font-bold tracking-wider py-0 px-1.5 border-border">
-              Interactive
+            <Badge variant="outline" className="text-[10px] uppercase font-bold tracking-wider py-0 px-1.5 border-border shrink-0">
+              {diagramType}
             </Badge>
           </div>
 
@@ -462,13 +639,13 @@ export const MermaidDiagram: React.FC<MermaidDiagramProps> = ({
             {/* Fullscreen Button */}
             {viewMode === 'diagram' && !error && !loading && (
               <Button
-                variant="ghost"
+                variant="outline"
                 size="sm"
                 onClick={handleOpenFullscreen}
-                className="h-7 px-2 text-xs text-muted-foreground hover:text-foreground flex items-center gap-1.5"
-                title="Expand Fullscreen View"
+                className="h-7 px-2 text-xs font-medium text-foreground bg-background/80 hover:bg-background border-border shadow-2xs flex items-center gap-1.5 transition-colors"
+                title="Expand Fullscreen View (or double-click diagram)"
               >
-                <Maximize2 className="w-3.5 h-3.5" />
+                <Maximize2 className="w-3.5 h-3.5 text-primary-600 dark:text-primary-400" />
                 <span className="hidden sm:inline">Fullscreen</span>
               </Button>
             )}
@@ -518,7 +695,7 @@ export const MermaidDiagram: React.FC<MermaidDiagramProps> = ({
         </div>
 
         {/* Main Container Area */}
-        <div className="p-4 sm:p-6">
+        <div className="relative p-4 sm:p-6">
           {error && (
             <div className="mb-4 flex items-center gap-2 p-3 text-xs rounded-lg border border-amber-500/30 bg-amber-500/10 text-amber-800 dark:text-amber-200">
               <AlertTriangle className="w-4 h-4 shrink-0 text-amber-600 dark:text-amber-400" />
@@ -539,11 +716,13 @@ export const MermaidDiagram: React.FC<MermaidDiagramProps> = ({
             ) : (
               <div
                 ref={containerRef}
-                className="w-full overflow-x-auto overflow-y-hidden flex items-center justify-center py-2 transition-transform duration-150"
+                onDoubleClick={handleOpenFullscreen}
+                className="w-full overflow-x-auto overflow-y-hidden flex items-center justify-center py-2 transition-transform duration-150 cursor-pointer"
                 style={{
                   transform: zoom !== 100 ? `scale(${zoom / 100})` : undefined,
                   transformOrigin: 'top center',
                 }}
+                title="Double-click to expand to full screen"
               >
                 <div
                   className="mermaid-svg-container max-w-full [&>svg]:max-w-full [&>svg]:h-auto [&>svg]:mx-auto"
@@ -556,42 +735,60 @@ export const MermaidDiagram: React.FC<MermaidDiagramProps> = ({
               <CodeHighlight code={cleanChart} language="markdown" />
             </div>
           )}
+
+          {/* Floating Hover Fullscreen Action Button */}
+          {viewMode === 'diagram' && !error && !loading && (
+            <div className="absolute bottom-3 right-3 opacity-0 group-hover/diagram:opacity-100 focus-within:opacity-100 transition-opacity duration-200 pointer-events-auto">
+              <button
+                type="button"
+                onClick={handleOpenFullscreen}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium bg-background/90 hover:bg-background text-foreground shadow-md border border-border backdrop-blur-xs transition-transform hover:scale-105 active:scale-95 cursor-pointer"
+                title="Expand flowchart to full screen"
+              >
+                <Maximize2 className="w-3.5 h-3.5 text-primary-600 dark:text-primary-400" />
+                <span>Expand Fullscreen</span>
+              </button>
+            </div>
+          )}
         </div>
       </div>
 
       {/* Fullscreen View Modal Overlay */}
       {isFullscreen && (
         <div
-          className="fixed inset-0 z-50 flex flex-col bg-background/98 dark:bg-background/98 backdrop-blur-md text-foreground select-none"
+          className="fixed inset-0 z-[9999] flex flex-col bg-background/98 dark:bg-background/98 backdrop-blur-md text-foreground select-none animate-in fade-in duration-150"
           role="dialog"
           aria-modal="true"
-          aria-label={title || `${diagramType} Fullscreen View`}
+          aria-label={`${effectiveTitle} Fullscreen View`}
         >
           {/* Fullscreen Top Header */}
           <div className="flex flex-wrap items-center justify-between gap-3 px-4 sm:px-6 py-3 border-b border-border bg-card/80 dark:bg-card/80 shadow-xs">
             {/* Diagram Title & Badges */}
             <div className="flex items-center gap-2.5 min-w-0">
-              <div className="p-1.5 rounded-lg bg-primary-50 dark:bg-primary-950/50 text-primary-600 dark:text-primary-400 border border-primary-200/50 dark:border-primary-800/50">
-                <Workflow className="w-4 h-4 shrink-0" />
+              <div className="p-1.5 rounded-lg bg-primary-50 dark:bg-primary-950/50 text-primary-600 dark:text-primary-400 border border-primary-200/50 dark:border-primary-800/50 shrink-0">
+                <Workflow className="w-4 h-4" />
               </div>
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
                   <h3 className="text-sm sm:text-base font-semibold text-foreground truncate">
-                    {title || diagramType}
+                    {effectiveTitle}
                   </h3>
                   <Badge variant="outline" className="text-[10px] uppercase font-bold py-0 px-1.5 border-border shrink-0">
+                    {diagramType}
+                  </Badge>
+                  <Badge variant="secondary" className="text-[10px] uppercase font-bold py-0 px-1.5 shrink-0 hidden sm:inline-flex">
                     Fullscreen
                   </Badge>
                 </div>
-                <p className="text-[11px] text-muted-foreground hidden sm:block">
-                  Scroll wheel or click &amp; drag to navigate canvas • Press Esc to exit
+                <p className="text-[11px] text-muted-foreground hidden sm:block truncate">
+                  Drag canvas to pan • Pinch or wheel to zoom • Press 0 or F to fit • Esc to exit
                 </p>
               </div>
             </div>
 
             {/* Fullscreen Controls Toolbar */}
             <div className="flex items-center gap-1 sm:gap-2 ml-auto">
-              {/* Zoom Controls */}
+              {/* Zoom Controls & Presets */}
               <div className="flex items-center gap-0.5 sm:gap-1 bg-muted/60 dark:bg-muted/40 rounded-lg p-0.5 border border-border">
                 <Button
                   variant="ghost"
@@ -605,9 +802,9 @@ export const MermaidDiagram: React.FC<MermaidDiagramProps> = ({
                 </Button>
                 <button
                   type="button"
-                  onClick={handleResetFullscreen}
+                  onClick={handleFitToScreen}
                   className="px-2 py-0.5 text-xs font-mono font-medium text-foreground hover:bg-background/80 rounded transition-colors"
-                  title="Reset Zoom & Position (0)"
+                  title="Fit to Screen (0 or F)"
                 >
                   {fullscreenZoom}%
                 </button>
@@ -621,15 +818,48 @@ export const MermaidDiagram: React.FC<MermaidDiagramProps> = ({
                 >
                   <ZoomIn className="w-3.5 h-3.5" />
                 </Button>
+
+                {/* Preset Zoom Levels */}
+                <div className="hidden lg:flex items-center border-l border-border pl-1 ml-0.5 gap-0.5">
+                  <button
+                    type="button"
+                    onClick={() => { setFullscreenZoom(50); setPan({ x: 0, y: 0 }); }}
+                    className={`px-1.5 py-0.5 text-[11px] font-mono rounded ${
+                      fullscreenZoom === 50 ? 'bg-primary-500/15 text-primary-600 dark:text-primary-400 font-bold' : 'text-muted-foreground hover:text-foreground'
+                    }`}
+                  >
+                    50%
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => { setFullscreenZoom(100); setPan({ x: 0, y: 0 }); }}
+                    className={`px-1.5 py-0.5 text-[11px] font-mono rounded ${
+                      fullscreenZoom === 100 ? 'bg-primary-500/15 text-primary-600 dark:text-primary-400 font-bold' : 'text-muted-foreground hover:text-foreground'
+                    }`}
+                  >
+                    100%
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => { setFullscreenZoom(150); setPan({ x: 0, y: 0 }); }}
+                    className={`px-1.5 py-0.5 text-[11px] font-mono rounded ${
+                      fullscreenZoom === 150 ? 'bg-primary-500/15 text-primary-600 dark:text-primary-400 font-bold' : 'text-muted-foreground hover:text-foreground'
+                    }`}
+                  >
+                    150%
+                  </button>
+                </div>
+
+                {/* Auto Fit button */}
                 <Button
                   variant="ghost"
                   size="sm"
-                  onClick={handleResetFullscreen}
+                  onClick={handleFitToScreen}
                   className="h-7 px-2 text-xs text-muted-foreground hover:text-foreground flex items-center gap-1 border-l border-border ml-0.5"
-                  title="Fit to screen & reset pan (0)"
+                  title="Fit flowchart to screen dimensions (0 or F)"
                 >
-                  <RotateCcw className="w-3 h-3" />
-                  <span className="hidden md:inline">Reset</span>
+                  <Maximize className="w-3 h-3 text-primary-600 dark:text-primary-400" />
+                  <span className="hidden md:inline">Fit</span>
                 </Button>
               </div>
 
@@ -642,7 +872,20 @@ export const MermaidDiagram: React.FC<MermaidDiagramProps> = ({
                 title="Download SVG vector diagram"
               >
                 <Download className="w-3.5 h-3.5 text-primary-600 dark:text-primary-400" />
-                <span className="hidden sm:inline">Export SVG</span>
+                <span className="hidden sm:inline">SVG</span>
+              </Button>
+
+              {/* Download / Export High-DPI PNG Button */}
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleDownloadPng}
+                disabled={isExportingPng}
+                className="h-8 px-2.5 text-xs flex items-center gap-1.5 border-border shadow-xs"
+                title="Download high-resolution PNG image"
+              >
+                <ImageIcon className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                <span className="hidden sm:inline">{isExportingPng ? 'Exporting...' : 'PNG'}</span>
               </Button>
 
               {/* Copy Code */}
@@ -650,18 +893,18 @@ export const MermaidDiagram: React.FC<MermaidDiagramProps> = ({
                 variant="ghost"
                 size="sm"
                 onClick={handleCopy}
-                className="h-8 px-2.5 text-xs text-muted-foreground hover:text-foreground flex items-center gap-1.5"
+                className="h-8 px-2.5 text-xs text-muted-foreground hover:text-foreground flex items-center gap-1.5 hidden md:flex"
                 title="Copy Mermaid source DSL"
               >
                 {copied ? (
                   <>
                     <Check className="w-3.5 h-3.5 text-emerald-500" />
-                    <span className="hidden sm:inline text-emerald-600 dark:text-emerald-400">Copied</span>
+                    <span className="text-emerald-600 dark:text-emerald-400">Copied</span>
                   </>
                 ) : (
                   <>
                     <Copy className="w-3.5 h-3.5" />
-                    <span className="hidden sm:inline">Copy DSL</span>
+                    <span>Copy DSL</span>
                   </>
                 )}
               </Button>
@@ -721,7 +964,7 @@ export const MermaidDiagram: React.FC<MermaidDiagramProps> = ({
             {/* Bottom floating hint */}
             <div className="absolute bottom-4 left-1/2 -translate-x-1/2 px-3 py-1.5 rounded-full bg-card/90 dark:bg-card/90 border border-border shadow-md text-[11px] text-muted-foreground pointer-events-none flex items-center gap-2">
               <Move className="w-3 h-3 text-primary-500" />
-              <span>Drag to pan canvas • Pinch or scroll to zoom</span>
+              <span>Drag to pan canvas • Pinch or scroll to zoom • Esc to exit</span>
             </div>
           </div>
         </div>
@@ -731,3 +974,4 @@ export const MermaidDiagram: React.FC<MermaidDiagramProps> = ({
 };
 
 MermaidDiagram.displayName = 'MermaidDiagram';
+

@@ -704,11 +704,27 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
                     const rawCode = String(children).replace(/\n$/, '');
 
                     const isMermaid =
-                      lang === 'mermaid' ||
-                      (!match &&
-                        /^(flowchart|sequenceDiagram|classDiagram|stateDiagram|erDiagram|gantt|pie|journey|gitGraph|mindmap|timeline)\b/i.test(
-                          rawCode.trim()
-                        ));
+                      [
+                        'mermaid',
+                        'flowchart',
+                        'graph',
+                        'diagram',
+                        'sequence',
+                        'sequencediagram',
+                        'classdiagram',
+                        'statediagram',
+                        'erdiagram',
+                        'gantt',
+                        'pie',
+                        'journey',
+                        'gitgraph',
+                        'mindmap',
+                        'timeline',
+                        'architecture',
+                      ].includes(lang) ||
+                      /^(?:flowchart|graph|sequenceDiagram|classDiagram|stateDiagram(?:-v2)?|erDiagram|gantt|pie|journey|gitGraph|mindmap|timeline|architecture-beta|quadrantChart|sankey-beta|xychart-beta|block-beta)\b/i.test(
+                        rawCode.trim().replace(/^---[\s\S]*?---\s*/, '').replace(/^%%.*$/gm, '').trim()
+                      );
 
                     if (isMermaid) {
                       return <MermaidDiagram chart={rawCode} />;
