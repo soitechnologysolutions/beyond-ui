@@ -31,11 +31,15 @@ export interface BlogPost {
   readingTime: number;
   featured: boolean;
   status: 'draft' | 'published' | 'archived';
-  seoMeta: {
+  seoMeta?: {
     title?: string;
     description?: string;
-    keywords?: string[];
+    metaTitle?: string;
+    metaDescription?: string;
+    keywords?: string[] | string;
     ogImage?: string;
+    ogImageUrl?: string;
+    [key: string]: any;
   };
   stats: {
     views: number;

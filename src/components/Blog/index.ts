@@ -8,5 +8,6 @@ export * from './BlogCommentSection';
 export * from './BlogNewsletterCard';
 export * from './BlogShowcase';
 export * from './BlogPdfViewerModal';
+export * from './SocialShareStudioModal';
 export * from './hooks';
 export * from '../Diagram/MermaidDiagram';

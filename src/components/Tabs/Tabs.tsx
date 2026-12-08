@@ -156,6 +156,8 @@ const TabsList = React.forwardRef<
     >
       <div
         ref={ref || internalRef}
+        role="tablist"
+        aria-orientation={context.orientation || "horizontal"}
         className={cn(
           tabsListVariants({
             variant: context.variant,
@@ -202,6 +204,8 @@ const TabsTrigger = React.forwardRef<HTMLButtonElement, TabsTriggerProps>(
     return (
       <button
         ref={ref}
+        role="tab"
+        aria-selected={isActive}
         className={cn(
           tabsTriggerVariants({
             variant: context.variant,
@@ -236,6 +240,7 @@ const TabsContent = React.forwardRef<HTMLDivElement, TabsContentProps>(
     return (
       <div
         ref={ref}
+        role="tabpanel"
         className={cn(
           "mt-2 ring-offset-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2",
           className,

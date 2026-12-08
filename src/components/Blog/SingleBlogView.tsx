@@ -54,6 +54,11 @@ import { useBlogLayout } from './BlogLayout';
 import { cn } from '../../utils/cn';
 import { SafeImage } from '../SafeImage';
 import { resolveMediaUrl as defaultResolveMediaUrl } from '../../utils/media';
+import {
+  buildShareGatewayUrl,
+  buildSocialShareUrls,
+  formatShareSnippet,
+} from '../../utils/socialShare';
 import type {
   BlogPost,
   BlogCategory,
@@ -313,35 +318,44 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
   }, [post?.content, generateTableOfContents]);
 
   const handleShare = (platform: string) => {
-    const url = window.location.href;
-    const title = post.title;
+    const gatewayUrl = buildShareGatewayUrl({
+      baseUrl: apiBaseUrl,
+      type: 'blog',
+      id: post.slug || post.id,
+    });
+    const title = post.title || '';
+    const description =
+      post.seoMeta?.metaDescription ||
+      post.seoMeta?.description ||
+      post.excerpt ||
+      '';
+    const tags = post.tags || post.seoMeta?.keywords || [];
+
     onSharePost?.(post.id, platform);
 
-    let shareUrl = '';
-    switch (platform) {
-      case 'twitter':
-        shareUrl = `https://twitter.com/intent/tweet?text=${encodeURIComponent(
-          title
-        )}&url=${encodeURIComponent(url)}`;
-        break;
-      case 'facebook':
-        shareUrl = `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(
-          url
-        )}`;
-        break;
-      case 'linkedin':
-        shareUrl = `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(
-          url
-        )}`;
-        break;
-      case 'copy':
-        navigator.clipboard.writeText(url);
-        showToast.success('Link copied to clipboard!');
-        return;
+    if (platform === 'copy') {
+      const shareSnippet = formatShareSnippet({
+        title,
+        description,
+        tags,
+        url: gatewayUrl,
+        boldTitle: true,
+      });
+      navigator.clipboard.writeText(shareSnippet);
+      showToast.success('Share snippet copied to clipboard!');
+      return;
     }
 
-    if (shareUrl) {
-      window.open(shareUrl, '_blank', 'width=600,height=400');
+    const shareUrls = buildSocialShareUrls({
+      title,
+      description,
+      tags,
+      shareUrl: gatewayUrl,
+    });
+
+    const targetUrl = (shareUrls as any)[platform];
+    if (targetUrl) {
+      window.open(targetUrl, '_blank', 'width=600,height=500');
     }
   };
 
@@ -781,8 +795,18 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
                   <Button
                     variant="ghost"
                     size={isBelow('sm') ? 'sm' : 'md'}
+                    onClick={() => handleShare('whatsapp')}
+                    className="p-2 text-emerald-600 hover:text-emerald-700 dark:text-emerald-400"
+                    title="Share to WhatsApp"
+                  >
+                    <MessageCircle className="h-4 w-4" />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size={isBelow('sm') ? 'sm' : 'md'}
                     onClick={() => handleShare('twitter')}
                     className="p-2"
+                    title="Share to X / Twitter"
                   >
                     <Twitter className="h-4 w-4" />
                   </Button>
@@ -791,6 +815,7 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
                     size={isBelow('sm') ? 'sm' : 'md'}
                     onClick={() => handleShare('facebook')}
                     className="p-2"
+                    title="Share to Facebook"
                   >
                     <Facebook className="h-4 w-4" />
                   </Button>
@@ -799,6 +824,7 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
                     size={isBelow('sm') ? 'sm' : 'md'}
                     onClick={() => handleShare('linkedin')}
                     className="p-2"
+                    title="Share to LinkedIn"
                   >
                     <Linkedin className="h-4 w-4" />
                   </Button>
@@ -807,6 +833,7 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
                     size={isBelow('sm') ? 'sm' : 'md'}
                     onClick={() => handleShare('copy')}
                     className="p-2"
+                    title="Copy full share snippet"
                   >
                     <LinkIcon className="h-4 w-4" />
                   </Button>
