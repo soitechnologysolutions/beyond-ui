@@ -36,6 +36,7 @@ export * from './components/Diagram';
 export * from "./components/Image";
 export * from "./components/ChatWidget"
 export * from "./components/Email"
+export * from "./components/Payment"
 
 
 
