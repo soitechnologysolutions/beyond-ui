@@ -127,6 +127,45 @@ describe('Payment Components', () => {
       await user.click(checkBtn);
       expect(onManualCheck).toHaveBeenCalledTimes(1);
     });
+
+    test('renders manual check button on failed status to verify previous attempt', async () => {
+      jest.useRealTimers();
+      const user = userEvent.setup();
+      const onManualCheck = jest.fn();
+      const onRetry = jest.fn();
+
+      render(
+        <PaymentStatusBanner
+          status="failed"
+          onManualCheck={onManualCheck}
+          onRetry={onRetry}
+          checkStatusLabel="Verify Previous Payment"
+        />
+      );
+
+      const checkBtn = screen.getByRole('button', { name: /verify previous payment/i });
+      expect(checkBtn).toBeInTheDocument();
+      await user.click(checkBtn);
+      expect(onManualCheck).toHaveBeenCalledTimes(1);
+    });
+
+    test('renders manual check button on expired status with default label', async () => {
+      jest.useRealTimers();
+      const user = userEvent.setup();
+      const onManualCheck = jest.fn();
+
+      render(
+        <PaymentStatusBanner
+          status="expired"
+          onManualCheck={onManualCheck}
+        />
+      );
+
+      const checkBtn = screen.getByRole('button', { name: /verify previous payment/i });
+      expect(checkBtn).toBeInTheDocument();
+      await user.click(checkBtn);
+      expect(onManualCheck).toHaveBeenCalledTimes(1);
+    });
   });
 
   describe('PaymentProcessingCard', () => {

@@ -76,13 +76,18 @@ export const PaymentStatusBanner: React.FC<PaymentStatusBannerProps> = ({
   onManualCheck,
   retryLabel = "Try Again",
   cancelLabel = "Cancel",
-  checkStatusLabel = "I Have Completed Payment",
+  checkStatusLabel,
   checkoutUrl,
   isRetrying = false,
   isChecking = false,
   className,
   ...props
 }) => {
+  const defaultCheckStatusLabel =
+    status === "failed" || status === "expired"
+      ? "Verify Previous Payment"
+      : "I Have Completed Payment";
+  const resolvedCheckStatusLabel = checkStatusLabel || defaultCheckStatusLabel;
   const getDefaultTitle = (): string => {
     switch (status) {
       case "initiating":
@@ -170,11 +175,11 @@ export const PaymentStatusBanner: React.FC<PaymentStatusBannerProps> = ({
 
   const hasActions =
     (status === "failed" || status === "expired" || status === "cancelled") &&
-    (onRetry || onCancel);
+    (Boolean(onRetry) || Boolean(onCancel));
 
   const canManualCheck =
-    (status === "awaiting_prompt" || status === "verifying") &&
-    onManualCheck;
+    (status === "awaiting_prompt" || status === "verifying" || status === "failed" || status === "expired") &&
+    Boolean(onManualCheck);
 
   return (
     <div
@@ -239,14 +244,19 @@ export const PaymentStatusBanner: React.FC<PaymentStatusBannerProps> = ({
               type="button"
               onClick={onManualCheck}
               disabled={isChecking}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg bg-primary-600 hover:bg-primary-700 text-white transition-colors disabled:opacity-50"
+              className={cn(
+                "inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg text-white transition-colors disabled:opacity-50",
+                status === "failed" || status === "expired"
+                  ? "bg-emerald-600 hover:bg-emerald-700 dark:bg-emerald-600 dark:hover:bg-emerald-500 shadow-xs"
+                  : "bg-primary-600 hover:bg-primary-700"
+              )}
             >
               {isChecking ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
               ) : (
                 <RefreshCw className="w-3.5 h-3.5" />
               )}
-              {checkStatusLabel}
+              {resolvedCheckStatusLabel}
             </button>
           )}
 

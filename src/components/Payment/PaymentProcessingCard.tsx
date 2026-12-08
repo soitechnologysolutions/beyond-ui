@@ -19,6 +19,8 @@ export interface PaymentProcessingCardProps
   onRetry?: () => void;
   onCancel?: () => void;
   onManualCheck?: () => void;
+  checkStatusLabel?: string;
+  retryLabel?: string;
   statusTitle?: string;
   statusMessage?: string;
   isRetrying?: boolean;
@@ -40,6 +42,8 @@ export const PaymentProcessingCard: React.FC<PaymentProcessingCardProps> = ({
   onRetry,
   onCancel,
   onManualCheck,
+  checkStatusLabel,
+  retryLabel,
   statusTitle,
   statusMessage,
   isRetrying = false,
@@ -146,6 +150,8 @@ export const PaymentProcessingCard: React.FC<PaymentProcessingCardProps> = ({
         onRetry={onRetry}
         onCancel={onCancel}
         onManualCheck={onManualCheck}
+        checkStatusLabel={checkStatusLabel}
+        retryLabel={retryLabel}
         isRetrying={isRetrying}
         isChecking={isChecking}
       />
