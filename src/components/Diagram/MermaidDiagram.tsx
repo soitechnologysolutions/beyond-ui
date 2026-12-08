@@ -430,6 +430,36 @@ export const MermaidDiagram: React.FC<MermaidDiagramProps> = ({
     return () => observer.disconnect();
   }, [isVisible]);
 
+  // Eagerly force visibility, render diagrams, and guarantee visual diagram view mode whenever browser print or PDF export is triggered
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+
+    const handleBeforePrint = () => {
+      setIsVisible(true);
+      setViewMode('diagram');
+    };
+
+    window.addEventListener('beforeprint', handleBeforePrint);
+
+    let mql: MediaQueryList | null = null;
+    let mqlHandler: ((e: MediaQueryListEvent) => void) | null = null;
+
+    if (window.matchMedia) {
+      mql = window.matchMedia('print');
+      mqlHandler = (e: MediaQueryListEvent) => {
+        if (e.matches) handleBeforePrint();
+      };
+      mql.addEventListener?.('change', mqlHandler);
+    }
+
+    return () => {
+      window.removeEventListener('beforeprint', handleBeforePrint);
+      if (mql && mqlHandler) {
+        mql.removeEventListener?.('change', mqlHandler);
+      }
+    };
+  }, []);
+
   const dragRef = useRef<{
     isDragging: boolean;
     startX: number;
@@ -824,10 +854,10 @@ export const MermaidDiagram: React.FC<MermaidDiagramProps> = ({
     <>
       <div
         ref={wrapperRef}
-        className={`group/diagram relative my-6 not-prose rounded-xl border border-border bg-card/60 dark:bg-card/40 backdrop-blur-xs shadow-xs overflow-hidden transition-all ${className}`}
+        className={`group/diagram relative my-6 not-prose rounded-xl border border-border bg-card/60 dark:bg-card/40 backdrop-blur-xs shadow-xs overflow-hidden transition-all print:border-none print:shadow-none print:bg-transparent print:my-4 print:p-0 print:overflow-visible break-inside-avoid page-break-inside-avoid ${className}`}
       >
         {/* Top Header / Action Toolbar */}
-        <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 bg-muted/40 border-b border-border text-xs sm:text-sm">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 bg-muted/40 border-b border-border text-xs sm:text-sm print:hidden">
           <div className="flex items-center gap-2 min-w-0">
             <Workflow className="w-4 h-4 text-primary-600 dark:text-primary-400 shrink-0" />
             <span className="font-semibold text-foreground tracking-tight truncate max-w-[200px] sm:max-w-md">
@@ -942,10 +972,17 @@ export const MermaidDiagram: React.FC<MermaidDiagramProps> = ({
           </div>
         </div>
 
+        {/* Minimal Print Header Caption (visible only in print media) */}
+        <div className="hidden print:flex items-center gap-2 px-4 py-2 border-b border-border/40 text-xs font-semibold text-foreground/90">
+          <Workflow className="w-3.5 h-3.5 text-primary-600 dark:text-primary-400 shrink-0" />
+          <span className="font-semibold text-foreground tracking-tight">{effectiveTitle}</span>
+          <span className="text-[10px] text-muted-foreground uppercase font-mono">({diagramType})</span>
+        </div>
+
         {/* Main Container Area */}
-        <div className="relative p-4 sm:p-6">
+        <div className="relative p-4 sm:p-6 print:p-2 print:overflow-visible">
           {error && (
-            <div className="mb-4 flex items-center gap-2 p-3 text-xs rounded-lg border border-amber-500/30 bg-amber-500/10 text-amber-800 dark:text-amber-200">
+            <div className="mb-4 flex items-center gap-2 p-3 text-xs rounded-lg border border-amber-500/30 bg-amber-500/10 text-amber-800 dark:text-amber-200 print:hidden">
               <AlertTriangle className="w-4 h-4 shrink-0 text-amber-600 dark:text-amber-400" />
               <div className="flex-1">
                 <strong>Diagram Rendering Warning:</strong> {error}
@@ -955,7 +992,7 @@ export const MermaidDiagram: React.FC<MermaidDiagramProps> = ({
 
           {viewMode === 'diagram' && !error ? (
             loading && !svgContent ? (
-              <div className="flex flex-col items-center justify-center min-h-[160px] p-6 text-xs text-muted-foreground bg-muted/20 rounded-lg border border-dashed border-border/60 animate-pulse">
+              <div className="flex flex-col items-center justify-center min-h-[160px] p-6 text-xs text-muted-foreground bg-muted/20 rounded-lg border border-dashed border-border/60 animate-pulse print:hidden">
                 <div className="flex items-center gap-2.5">
                   <div className="w-4 h-4 border-2 border-primary-500 border-t-transparent rounded-full animate-spin" />
                   <span className="font-medium text-foreground/80">Rendering {diagramType}...</span>
@@ -965,7 +1002,7 @@ export const MermaidDiagram: React.FC<MermaidDiagramProps> = ({
               <div
                 ref={containerRef}
                 onDoubleClick={handleOpenFullscreen}
-                className="w-full overflow-x-auto overflow-y-hidden flex items-center justify-center py-2 transition-transform duration-150 cursor-pointer"
+                className="w-full overflow-x-auto overflow-y-hidden flex items-center justify-center py-2 transition-transform duration-150 cursor-pointer print:cursor-default print:overflow-visible print:w-full print:block"
                 style={{
                   transform: zoom !== 100 ? `scale(${zoom / 100})` : undefined,
                   transformOrigin: 'top center',
@@ -973,7 +1010,7 @@ export const MermaidDiagram: React.FC<MermaidDiagramProps> = ({
                 title="Double-click to expand to full screen"
               >
                 <div
-                  className="mermaid-svg-container max-w-full [&>svg]:max-w-full [&>svg]:h-auto [&>svg]:mx-auto"
+                  className="mermaid-svg-container max-w-full [&>svg]:max-w-full [&>svg]:h-auto [&>svg]:mx-auto print:w-full [&>svg]:print:max-w-full [&>svg]:print:h-auto [&>svg]:print:mx-auto [&>svg]:print:block"
                   dangerouslySetInnerHTML={{ __html: svgContent }}
                 />
               </div>
@@ -986,7 +1023,7 @@ export const MermaidDiagram: React.FC<MermaidDiagramProps> = ({
 
           {/* Floating Hover Fullscreen Action Button */}
           {viewMode === 'diagram' && !error && !loading && (
-            <div className="absolute bottom-3 right-3 opacity-0 group-hover/diagram:opacity-100 focus-within:opacity-100 transition-opacity duration-200 pointer-events-auto">
+            <div className="absolute bottom-3 right-3 opacity-0 group-hover/diagram:opacity-100 focus-within:opacity-100 transition-opacity duration-200 pointer-events-auto print:hidden">
               <button
                 type="button"
                 onClick={handleOpenFullscreen}
@@ -1004,7 +1041,7 @@ export const MermaidDiagram: React.FC<MermaidDiagramProps> = ({
       {/* Fullscreen View Modal Overlay */}
       {isFullscreen && (
         <div
-          className="fixed inset-0 z-[9999] flex flex-col bg-background/98 dark:bg-background/98 backdrop-blur-md text-foreground select-none animate-in fade-in duration-150"
+          className="fixed inset-0 z-[9999] flex flex-col bg-background/98 dark:bg-background/98 backdrop-blur-md text-foreground select-none animate-in fade-in duration-150 print:hidden"
           role="dialog"
           aria-modal="true"
           aria-label={`${effectiveTitle} Fullscreen View`}

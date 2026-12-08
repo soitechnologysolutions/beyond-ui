@@ -11,3 +11,4 @@ export * from './BlogPdfViewerModal';
 export * from './SocialShareStudioModal';
 export * from './hooks';
 export * from '../Diagram/MermaidDiagram';
+export * from '../../utils/blogPdfExport';

@@ -55,6 +55,7 @@ export * from './hooks/useIntersectionObserver';
 export * from './utils/cn';
 export * from './utils/media';
 export * from './utils/socialShare';
+export * from './utils/blogPdfExport';
 
 // Theme
 export * from './theme/default';

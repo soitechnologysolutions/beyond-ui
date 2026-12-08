@@ -31,6 +31,7 @@ import {
   SmilePlus,
   Sparkles,
   X,
+  Printer,
 } from 'lucide-react';
 import { Button } from '../Button';
 import { Card, CardContent } from '../Card';
@@ -59,6 +60,7 @@ import {
   buildSocialShareUrls,
   formatShareSnippet,
 } from '../../utils/socialShare';
+import { exportBlogPostToPdf } from '../../utils/blogPdfExport';
 import type {
   BlogPost,
   BlogCategory,
@@ -115,6 +117,10 @@ export interface SingleBlogViewProps extends BlogTocOptions {
   newsletterButtonText?: string;
   resolveMediaUrl?: (url?: string) => string;
   apiBaseUrl?: string;
+  onExportPdf?: (post: BlogPost) => void;
+  showExportPdf?: boolean;
+  tenantName?: string;
+  brandName?: string;
 }
 
 function formatFileSize(bytes?: number): string {
@@ -255,7 +261,45 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
   newsletterButtonText,
   resolveMediaUrl: customResolveMediaUrl,
   apiBaseUrl,
+  onExportPdf,
+  showExportPdf = true,
+  tenantName,
+  brandName,
 }) => {
+  const articleRef = useRef<HTMLElement>(null);
+  const [isExportingPdf, setIsExportingPdf] = useState(false);
+
+  const handleExportPdf = async () => {
+    if (onExportPdf) {
+      onExportPdf(post);
+      return;
+    }
+
+    try {
+      setIsExportingPdf(true);
+      showToast.info('Preparing executive PDF publication with diagrams...');
+      const result = await exportBlogPostToPdf({
+        post,
+        tenantName: tenantName || brandName || 'Zenora Sanctuary',
+        resolveMediaUrl: resolveMedia,
+        theme: 'light', // Standard executive publication
+        articleElement: articleRef.current,
+        apiBaseUrl,
+      });
+
+      if (result.success) {
+        showToast.success('PDF print preview prepared successfully!');
+      } else {
+        showToast.error(result.error || 'Failed to export article to PDF.');
+      }
+    } catch (err: any) {
+      console.error('[SingleBlogView] PDF Export error:', err);
+      showToast.error(err?.message || 'Unable to prepare PDF export.');
+    } finally {
+      setIsExportingPdf(false);
+    }
+  };
+
   const resolveMedia = React.useCallback(
     (url?: string | null) => {
       if (!url || typeof url !== 'string') return '';
@@ -693,7 +737,8 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
       className={`${containerMaxWidthClass} ${containerPaddingClass} ${className}`.trim()}
     >
       {/* Back Navigation */}
-      <div className="mb-4 sm:mb-6 lg:mb-8">
+      {/* Top Breadcrumbs / Back Navigation */}
+      <div className="mb-4 sm:mb-6 lg:mb-8 print:hidden">
         <Button
           variant="ghost"
           onClick={onBackClick}
@@ -729,13 +774,29 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
         {/* Article Body (8 Columns on Desktop for comfortable reading width, or 12 cols if tocPosition is none) */}
         <div
           className={cn(
-            'min-w-0',
+            'min-w-0 print:w-full print:max-w-none',
             effectiveTocPosition === 'none'
               ? 'lg:col-span-12 max-w-4xl mx-auto'
               : 'lg:col-span-8'
           )}
         >
-          <article className="prose dark:prose-invert prose-sm sm:prose-base lg:prose-lg max-w-none">
+          <article
+            ref={articleRef}
+            id="single-blog-article-content"
+            className="prose dark:prose-invert prose-sm sm:prose-base lg:prose-lg max-w-none"
+          >
+            {/* Minimal Executive Print Header (only visible when printed) */}
+            <div className="hidden print:block mb-8 pb-4 border-b-2 border-gray-300 not-prose">
+              <div className="flex items-center justify-between">
+                <span className="text-xl font-extrabold text-primary-600">
+                  {tenantName || brandName || 'Zenora Sanctuary'}
+                </span>
+                <span className="text-xs uppercase font-mono tracking-wider text-gray-500 border border-gray-300 rounded px-2 py-0.5">
+                  Executive Publication
+                </span>
+              </div>
+            </div>
+
             <header className="mb-6 sm:mb-8 not-prose">
               <div className="flex flex-wrap items-center gap-2 mb-4">
                 <Badge variant="default" className="text-xs sm:text-sm">
@@ -790,8 +851,8 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
                   </div>
                 </div>
 
-                {/* Social Sharing */}
-                <div className="flex items-center space-x-1 sm:space-x-2">
+                {/* Social Sharing & Print Export Toolbar */}
+                <div className="flex items-center space-x-1 sm:space-x-2 print:hidden">
                   <Button
                     variant="ghost"
                     size={isBelow('sm') ? 'sm' : 'md'}
@@ -837,6 +898,23 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
                   >
                     <LinkIcon className="h-4 w-4" />
                   </Button>
+                  {showExportPdf && (
+                    <Button
+                      variant="ghost"
+                      size={isBelow('sm') ? 'sm' : 'md'}
+                      onClick={handleExportPdf}
+                      disabled={isExportingPdf}
+                      className="p-2 text-primary-600 hover:text-primary-700 dark:text-primary-400"
+                      title="Export Article as PDF (with rendered diagrams)"
+                      aria-label="Export Article as PDF"
+                    >
+                      {isExportingPdf ? (
+                        <div className="w-4 h-4 border-2 border-primary-600 border-t-transparent rounded-full animate-spin" />
+                      ) : (
+                        <Printer className="h-4 w-4" />
+                      )}
+                    </Button>
+                  )}
                 </div>
               </div>
 
@@ -857,7 +935,7 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
             {effectiveShowToc &&
               (effectiveMobileTocPosition === 'top' || effectiveMobileTocPosition === 'inline') &&
               tableOfContents.length > 0 && (
-                <div className="mb-6 sm:mb-8 lg:hidden not-prose">
+                <div className="mb-6 sm:mb-8 lg:hidden not-prose print:hidden">
                   <BlogTableOfContents
                     items={tableOfContents}
                     activeSection={activeSection}
@@ -874,7 +952,7 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
             {effectiveShowToc &&
               effectiveMobileTocPosition === 'sticky' &&
               tableOfContents.length > 0 && (
-                <div className="mb-4 lg:hidden not-prose">
+                <div className="mb-4 lg:hidden not-prose print:hidden">
                   <BlogTableOfContents
                     items={tableOfContents}
                     activeSection={activeSection}
@@ -1134,7 +1212,7 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
               </Card>
 
               {/* Article Stats & Engagement Buttons */}
-              <div className="flex flex-col gap-4 mb-6 sm:mb-8 p-4 sm:p-6 bg-gray-50 dark:bg-gray-800/60 border border-gray-200/80 dark:border-gray-800 rounded-2xl">
+              <div className="flex flex-col gap-4 mb-6 sm:mb-8 p-4 sm:p-6 bg-gray-50 dark:bg-gray-800/60 border border-gray-200/80 dark:border-gray-800 rounded-2xl print:hidden">
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                   <div className="flex items-center justify-center sm:justify-start space-x-4 sm:space-x-6 text-gray-900 dark:text-gray-100">
                     <div className="flex items-center space-x-2">
@@ -1353,6 +1431,26 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
                       <Share2 className="h-4 w-4 mr-2 text-success-500" />
                       Share
                     </Button>
+
+                    {/* Export PDF Button */}
+                    {showExportPdf && (
+                      <Button
+                        variant="outline"
+                        size={isBelow('sm') ? 'sm' : 'md'}
+                        onClick={handleExportPdf}
+                        disabled={isExportingPdf}
+                        className="flex-1 sm:flex-none border-gray-200 dark:border-gray-700 text-primary-600 hover:text-primary-700 dark:text-primary-400"
+                        title="Export Article as PDF (with rendered diagrams)"
+                        aria-label="Export Article as PDF"
+                      >
+                        {isExportingPdf ? (
+                          <div className="w-4 h-4 border-2 border-primary-600 border-t-transparent rounded-full animate-spin mr-2" />
+                        ) : (
+                          <Printer className="h-4 w-4 mr-2" />
+                        )}
+                        Export PDF
+                      </Button>
+                    )}
                   </div>
                 </div>
 
@@ -1403,11 +1501,21 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
                 )}
               </div>
             </footer>
+
+            {/* Minimal Executive Print Footer (visible only when printed) */}
+            <div className="hidden print:flex items-center justify-between mt-12 pt-4 border-t border-gray-300 text-xs text-gray-500 not-prose">
+              <div>
+                Published by {tenantName || brandName || 'Zenora Sanctuary'} • {formatDate(post.publishedAt)}
+              </div>
+              <div className="font-mono text-[10px]">
+                Executive Publication
+              </div>
+            </div>
           </article>
 
           {/* Mobile / Inline Newsletter Subscription (ensures readers on small screens can subscribe) */}
           {showNewsletter && (
-            <div className={isAbove('lg') ? 'hidden' : 'block my-6 sm:my-8'}>
+            <div className={cn(isAbove('lg') ? 'hidden' : 'block my-6 sm:my-8', 'print:hidden')}>
               <BlogNewsletterCard
                 variant="inline"
                 title={newsletterTitle}
@@ -1420,32 +1528,34 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
           )}
 
           {/* Comments Section */}
-          <BlogCommentSection
-            postId={post.id}
-            initialComments={externalComments}
-            currentUserId={currentUserId}
-            currentUserRole={currentUserRole}
-            currentUserName={currentUserName}
-            currentUserAvatar={currentUserAvatar}
-            onAddComment={onAddComment}
-            onLikeComment={onLikeComment}
-            onDislikeComment={onDislikeComment}
-            onReportComment={onReportComment}
-            onToggleCommentReaction={onToggleCommentReaction}
-            onDeleteComment={onDeleteComment}
-            onUploadMedia={onUploadMedia}
-            renderEmojiStickerPicker={renderEmojiStickerPicker}
-            onRequireAuth={onRequireAuth}
-            resolveMediaUrl={resolveMedia}
-            apiBaseUrl={apiBaseUrl}
-          />
+          <div className="print:hidden">
+            <BlogCommentSection
+              postId={post.id}
+              initialComments={externalComments}
+              currentUserId={currentUserId}
+              currentUserRole={currentUserRole}
+              currentUserName={currentUserName}
+              currentUserAvatar={currentUserAvatar}
+              onAddComment={onAddComment}
+              onLikeComment={onLikeComment}
+              onDislikeComment={onDislikeComment}
+              onReportComment={onReportComment}
+              onToggleCommentReaction={onToggleCommentReaction}
+              onDeleteComment={onDeleteComment}
+              onUploadMedia={onUploadMedia}
+              renderEmojiStickerPicker={renderEmojiStickerPicker}
+              onRequireAuth={onRequireAuth}
+              resolveMediaUrl={resolveMedia}
+              apiBaseUrl={apiBaseUrl}
+            />
+          </div>
         </div>
 
         {/* Sidebar (4 Columns on Desktop: Table of Contents + Related Navigation) */}
         {effectiveTocPosition !== 'none' && (
           <div
             className={cn(
-              'lg:col-span-4 space-y-6',
+              'lg:col-span-4 space-y-6 print:hidden',
               effectiveTocPosition === 'left' && 'lg:order-first'
             )}
           >
@@ -1478,7 +1588,7 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
 
       {/* Related Posts */}
       {relatedPosts.length > 0 && (
-        <div className="mt-12 sm:mt-16">
+        <div className="mt-12 sm:mt-16 print:hidden">
           <h2 className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-gray-100 mb-6 sm:mb-8">
             Related Articles
           </h2>
