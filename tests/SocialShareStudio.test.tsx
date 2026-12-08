@@ -220,4 +220,22 @@ describe('SocialShareStudioModal', () => {
     );
     expect(hasResolvedImage).toBe(true);
   });
+
+  it('handles transitioning item from null to an item without violating Rules of Hooks', () => {
+    const { rerender } = render(
+      <SocialShareStudioModal
+        {...defaultProps}
+        item={null}
+      />
+    );
+    expect(screen.queryByText('Social Share & SEO Studio')).not.toBeInTheDocument();
+
+    rerender(
+      <SocialShareStudioModal
+        {...defaultProps}
+        item={mockItem}
+      />
+    );
+    expect(screen.getByText('Social Share & SEO Studio')).toBeInTheDocument();
+  });
 });

@@ -38,7 +38,15 @@ export * from "./components/SafeImage";
 export * from "./components/ChatWidget";
 export * from "./components/Email"
 export * from "./components/Payment"
-export * from "./components/QrCode"
+export * from "./components/QrCode";
+export {
+  StorageGatewayBadge,
+  formatStorageProviderLabel,
+  QrCodeDisplay,
+  type StorageGatewayBadgeProps,
+  type StorageProviderType,
+  type QrCodeDisplayProps,
+} from "./components/QrCode";
 
 
 

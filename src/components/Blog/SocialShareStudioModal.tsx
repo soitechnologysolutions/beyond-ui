@@ -193,16 +193,14 @@ export const SocialShareStudioModal: React.FC<SocialShareStudioModalProps> = ({
     setSaveSuccess(false);
   }, [item, tenantName, dynamicCardUrl]);
 
-  if (!item) return null;
-
   const mediaResolver = customResolveMediaUrl || resolveMediaUrl;
   const rawDisplayImage = ogImageUrl.trim() || dynamicCardUrl;
   const displayImage = mediaResolver(rawDisplayImage, resolvedApiOrigin);
-  const displayTitle = metaTitle.trim() || item.name || item.title || 'Beyond Platform';
+  const displayTitle = metaTitle.trim() || item?.name || item?.title || 'Beyond Platform';
   const displayDesc =
     metaDescription.trim() ||
-    item.description ||
-    item.excerpt ||
+    item?.description ||
+    item?.excerpt ||
     'Discover verified publications, insights, and updates.';
   const displayDomain = tenantSubdomain
     ? `${tenantSubdomain}.zenora.ke`
@@ -215,6 +213,7 @@ export const SocialShareStudioModal: React.FC<SocialShareStudioModalProps> = ({
 
   // Complete formatted share snippet containing title, text description, hashtags, and gateway link
   const fullShareSnippet = useMemo(() => {
+    if (!item) return '';
     return formatShareSnippet({
       title: displayTitle,
       description: displayDesc,
@@ -222,17 +221,27 @@ export const SocialShareStudioModal: React.FC<SocialShareStudioModalProps> = ({
       url: shareUrl,
       mode: 'plain',
     });
-  }, [displayTitle, displayDesc, keywords, shareUrl]);
+  }, [item, displayTitle, displayDesc, keywords, shareUrl]);
 
   // Social share intent URLs with description and crawler gateway link
   const socialUrls = useMemo(() => {
+    if (!item) {
+      return {
+        whatsapp: '',
+        facebook: '',
+        twitter: '',
+        linkedin: '',
+        telegram: '',
+        email: '',
+      };
+    }
     return buildSocialShareUrls({
       title: displayTitle,
       description: displayDesc,
       tags: keywords,
       shareUrl,
     });
-  }, [displayTitle, displayDesc, keywords, shareUrl]);
+  }, [item, displayTitle, displayDesc, keywords, shareUrl]);
 
   const handleCopy = async (text: string, kind: 'snippet' | 'url') => {
     try {
@@ -312,6 +321,7 @@ export const SocialShareStudioModal: React.FC<SocialShareStudioModalProps> = ({
   };
 
   const handleAutoGenerate = () => {
+    if (!item) return;
     const baseName = item.name || item.title || '';
     const brand = tenantName || 'Beyond Platform';
     const category = item.category || 'Article';
@@ -327,6 +337,8 @@ export const SocialShareStudioModal: React.FC<SocialShareStudioModalProps> = ({
       setKeywords(Array.from(new Set([...keywords, category, 'Insights', brand])));
     }
   };
+
+  if (!item) return null;
 
   return (
     <Modal open={open} onOpenChange={onOpenChange} size="xl">
