@@ -31,7 +31,13 @@ import { useBlog } from './hooks/useBlog';
 import { BlogNewsletterCard } from './BlogNewsletterCard';
 import { SafeImage } from '../SafeImage';
 import { resolveMediaUrl as defaultResolveMediaUrl } from '../../utils/media';
-import type { BlogPost, BlogFilters, BlogCategory, BlogNewsletterSubscribeFn } from './types';
+import {
+  type BlogPost,
+  type BlogFilters,
+  type BlogCategory,
+  type BlogNewsletterSubscribeFn,
+  getBlogPostViews,
+} from './types';
 import { sampleBlogCategories } from './data/sampleData';
 
 export interface AllBlogsViewProps {
@@ -259,7 +265,7 @@ export const AllBlogsView: React.FC<AllBlogsViewProps> = ({
               <div className="flex items-center gap-3 text-xs sm:text-sm text-gray-500 dark:text-gray-400 shrink-0">
                 <span className="inline-flex items-center gap-1" title="Views">
                   <Eye className="h-3.5 w-3.5" />
-                  <span>{(post.stats?.views || 0).toLocaleString()}</span>
+                  <span>{getBlogPostViews(post).toLocaleString()}</span>
                 </span>
                 <span className="inline-flex items-center gap-1" title="Likes">
                   <Heart className="h-3.5 w-3.5 text-danger-500" />
@@ -367,7 +373,7 @@ export const AllBlogsView: React.FC<AllBlogsViewProps> = ({
             <div className="flex items-center gap-2.5 sm:gap-3 text-xs sm:text-sm text-gray-500 dark:text-gray-400 shrink-0">
               <span className="inline-flex items-center gap-1" title="Views">
                 <Eye className="h-3.5 w-3.5" />
-                <span>{(post.stats?.views || 0).toLocaleString()}</span>
+                <span>{getBlogPostViews(post).toLocaleString()}</span>
               </span>
               <span className="inline-flex items-center gap-1" title="Likes">
                 <Heart className="h-3.5 w-3.5 text-danger-500" />

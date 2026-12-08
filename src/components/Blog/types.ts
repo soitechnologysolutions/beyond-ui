@@ -47,10 +47,38 @@ export interface BlogPost {
     comments: number;
     shares: number;
   };
+  viewsCount?: number;
+  likesCount?: number;
+  commentsCount?: number;
+  sharesCount?: number;
+  views?: number;
+  likes?: number;
+  comments?: number;
+  shares?: number;
   reactions?: BlogReactionItem[];
   userReaction?: string | null;
   hasLiked?: boolean;
   isLiked?: boolean;
+}
+
+/**
+ * Resiliently extracts the view count from a blog post, handling both structured
+ * `post.stats.views` and top-level `post.viewsCount` / `post.views`.
+ */
+export function getBlogPostViews(post?: Partial<BlogPost> | null): number {
+  if (!post) return 0;
+  return Math.max(
+    0,
+    Number(
+      post.stats?.views !== undefined && post.stats?.views !== null
+        ? post.stats.views
+        : (post as any).viewsCount !== undefined && (post as any).viewsCount !== null
+        ? (post as any).viewsCount
+        : (post as any).views !== undefined && (post as any).views !== null
+        ? (post as any).views
+        : 0
+    ) || 0
+  );
 }
 
 export interface BlogReactionItem {

@@ -61,13 +61,14 @@ import {
   formatShareSnippet,
 } from '../../utils/socialShare';
 import { exportBlogPostToPdf } from '../../utils/blogPdfExport';
-import type {
-  BlogPost,
-  BlogCategory,
-  BlogComment,
-  BlogAttachment,
-  BlogTocOptions,
-  BlogNewsletterSubscribeFn,
+import {
+  type BlogPost,
+  type BlogCategory,
+  type BlogComment,
+  type BlogAttachment,
+  type BlogTocOptions,
+  type BlogNewsletterSubscribeFn,
+  getBlogPostViews,
 } from './types';
 import { sampleBlogPosts } from './data/sampleData';
 
@@ -844,7 +845,7 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
                       <div className="flex items-center space-x-1">
                         <Eye className="h-3 w-3 sm:h-4 sm:w-4" />
                         <span>
-                          {(post.stats?.views || 0).toLocaleString()} views
+                          {getBlogPostViews(post).toLocaleString()} views
                         </span>
                       </div>
                     </div>

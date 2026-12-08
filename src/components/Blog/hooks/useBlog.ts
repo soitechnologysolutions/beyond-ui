@@ -1,6 +1,11 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useDebounce } from '../../../hooks/useDebounce';
-import type { BlogPost, BlogFilters, BlogPagination } from '../types';
+import {
+  type BlogPost,
+  type BlogFilters,
+  type BlogPagination,
+  getBlogPostViews,
+} from '../types';
 import { sampleBlogPosts } from '../data/sampleData';
 
 export interface UseBlogProps {
@@ -135,7 +140,7 @@ export const useBlog = ({
         );
         break;
       case 'popular':
-        filtered.sort((a, b) => (b.stats?.views || 0) - (a.stats?.views || 0));
+        filtered.sort((a, b) => getBlogPostViews(b) - getBlogPostViews(a));
         break;
       case 'trending':
         filtered.sort(

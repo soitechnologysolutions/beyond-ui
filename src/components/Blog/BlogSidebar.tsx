@@ -8,7 +8,12 @@ import { cn } from '../../utils/cn';
 import { useBlogNavigation } from './hooks/useBlogNavigation';
 import { BlogTableOfContents } from './BlogTableOfContents';
 import { BlogNewsletterCard } from './BlogNewsletterCard';
-import type { BlogPost, BlogCategory, BlogNewsletterSubscribeFn } from './types';
+import {
+  type BlogPost,
+  type BlogCategory,
+  type BlogNewsletterSubscribeFn,
+  getBlogPostViews,
+} from './types';
 import { sampleBlogPosts, sampleBlogCategories } from './data/sampleData';
 
 export interface BlogSidebarProps {
@@ -104,7 +109,7 @@ export const BlogSidebar: React.FC<BlogSidebarProps> = ({
               <div className="flex items-center justify-between">
                 <span className="text-sm text-gray-600 dark:text-gray-400">Views</span>
                 <span className="font-medium text-sm">
-                  {(currentPost.stats?.views || 0).toLocaleString()}
+                  {getBlogPostViews(currentPost).toLocaleString()}
                 </span>
               </div>
               <div className="flex items-center justify-between">
@@ -128,7 +133,7 @@ export const BlogSidebar: React.FC<BlogSidebarProps> = ({
 
   const recentPosts = (relatedPosts.length > 0 ? relatedPosts : sourcePosts).slice(0, 5);
   const popularPosts = [...sourcePosts]
-    .sort((a, b) => (b.stats?.views || 0) - (a.stats?.views || 0))
+    .sort((a, b) => getBlogPostViews(b) - getBlogPostViews(a))
     .slice(0, 5);
 
   return (
@@ -218,7 +223,7 @@ export const BlogSidebar: React.FC<BlogSidebarProps> = ({
                     </h4>
                     <div className="flex items-center space-x-2 text-xs text-gray-500 dark:text-gray-400">
                       <Eye className="h-3 w-3" />
-                      <span>{(post.stats?.views || 0).toLocaleString()} views</span>
+                      <span>{getBlogPostViews(post).toLocaleString()} views</span>
                     </div>
                   </div>
                 </div>
