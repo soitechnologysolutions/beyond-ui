@@ -17,6 +17,7 @@ import {
   Paperclip,
   RefreshCw,
   ExternalLink,
+  LogIn,
 } from 'lucide-react';
 import { Button } from '../Button';
 import { Card, CardHeader, CardTitle, CardContent } from '../Card';
@@ -24,6 +25,7 @@ import { Textarea } from '../Textarea';
 import { Avatar, AvatarImage, AvatarFallback } from '../Avatar';
 import { Badge } from '../Badge';
 import { Alert, AlertDescription } from '../Alert';
+import { showToast } from '../Toast';
 import { useBreakpoint } from '../../hooks/useBreakpoint';
 import { useComments } from './hooks/useComments';
 import { cn } from '../../utils/cn';
@@ -76,6 +78,7 @@ export interface BlogCommentSectionProps {
   currentUserRole?: string;
   currentUserName?: string;
   currentUserAvatar?: string;
+  onRequireAuth?: () => void;
   onAddComment?: (
     content: string,
     parentId?: string,
@@ -502,6 +505,7 @@ interface CommentItemProps {
   currentUserRole?: string;
   currentUserAvatar?: string;
   currentUserName?: string;
+  onRequireAuth?: () => void;
   onLike: (commentId: string) => void;
   onDislike: (commentId: string) => void;
   onReport: (commentId: string) => void;
@@ -520,6 +524,7 @@ const CommentItem: React.FC<CommentItemProps> = ({
   currentUserRole,
   currentUserAvatar,
   currentUserName,
+  onRequireAuth,
   onLike,
   onDislike,
   onReport,
@@ -537,6 +542,18 @@ const CommentItem: React.FC<CommentItemProps> = ({
   const [isDeleting, setIsDeleting] = useState(false);
   const toolbarRef = useRef<HTMLDivElement>(null);
   const { isBelow } = useBreakpoint();
+
+  const checkAuth = (actionName = 'interact'): boolean => {
+    if (!currentUserId) {
+      if (onRequireAuth) {
+        onRequireAuth();
+      } else {
+        showToast.info(`Please sign in to ${actionName}`);
+      }
+      return false;
+    }
+    return true;
+  };
 
   // Close reaction toolbar on click outside
   useEffect(() => {
@@ -757,6 +774,7 @@ const CommentItem: React.FC<CommentItemProps> = ({
               variant="ghost"
               size="sm"
               onClick={() => {
+                if (!checkAuth('like this comment')) return;
                 onToggleReaction(comment.id, '❤️');
                 onLike(comment.id);
               }}
@@ -781,7 +799,10 @@ const CommentItem: React.FC<CommentItemProps> = ({
               <Button
                 variant="ghost"
                 size="sm"
-                onClick={() => setShowReactionsToolbar(!showReactionsToolbar)}
+                onClick={() => {
+                  if (!checkAuth('react to this comment')) return;
+                  setShowReactionsToolbar(!showReactionsToolbar);
+                }}
                 className={cn(
                   'h-7 px-1.5 text-xs text-gray-500 dark:text-gray-400 hover:text-primary-600 dark:hover:text-primary-400 rounded-lg',
                   showReactionsToolbar && 'text-primary-600 bg-primary-50 dark:bg-primary-950/40'
@@ -799,6 +820,7 @@ const CommentItem: React.FC<CommentItemProps> = ({
                       key={emoji}
                       type="button"
                       onClick={() => {
+                        if (!checkAuth('react to this comment')) return;
                         onToggleReaction(comment.id, emoji);
                         setShowReactionsToolbar(false);
                       }}
@@ -818,6 +840,7 @@ const CommentItem: React.FC<CommentItemProps> = ({
                   <button
                     type="button"
                     onClick={() => {
+                      if (!checkAuth('react to this comment')) return;
                       setShowReactionsToolbar(false);
                       setShowPickerForReaction(true);
                     }}
@@ -858,7 +881,10 @@ const CommentItem: React.FC<CommentItemProps> = ({
                   <button
                     key={r.emoji}
                     type="button"
-                    onClick={() => onToggleReaction(comment.id, r.emoji)}
+                    onClick={() => {
+                      if (!checkAuth('react to this comment')) return;
+                      onToggleReaction(comment.id, r.emoji);
+                    }}
                     title={usernames ? `Reacted by: ${usernames}` : undefined}
                     className={cn(
                       'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-medium border transition-colors',
@@ -885,7 +911,10 @@ const CommentItem: React.FC<CommentItemProps> = ({
             <Button
               variant="ghost"
               size="sm"
-              onClick={() => setShowReplyForm(!showReplyForm)}
+              onClick={() => {
+                if (!checkAuth('reply to this comment')) return;
+                setShowReplyForm(!showReplyForm);
+              }}
               className={cn(
                 'h-7 px-2 text-xs text-gray-500 dark:text-gray-400 hover:text-primary-600 dark:hover:text-primary-400 rounded-lg',
                 showReplyForm && 'text-primary-600 font-bold bg-primary-50 dark:bg-primary-950/40'
@@ -899,7 +928,10 @@ const CommentItem: React.FC<CommentItemProps> = ({
             <Button
               variant="ghost"
               size="sm"
-              onClick={() => onDislike(comment.id)}
+              onClick={() => {
+                if (!checkAuth('dislike this comment')) return;
+                onDislike(comment.id);
+              }}
               className="h-7 px-1.5 text-xs text-gray-400 hover:text-danger-600 dark:hover:text-danger-400 rounded-lg"
               title="Dislike"
             >
@@ -910,7 +942,10 @@ const CommentItem: React.FC<CommentItemProps> = ({
             <Button
               variant="ghost"
               size="sm"
-              onClick={() => onReport(comment.id)}
+              onClick={() => {
+                if (!checkAuth('report this comment')) return;
+                onReport(comment.id);
+              }}
               className="h-7 px-1.5 text-xs text-gray-400 hover:text-warning-600 dark:hover:text-warning-400 rounded-lg"
               title="Report comment"
             >
@@ -1018,6 +1053,7 @@ const CommentItem: React.FC<CommentItemProps> = ({
               onDelete={onDelete}
               onUploadMedia={onUploadMedia}
               renderEmojiStickerPicker={renderEmojiStickerPicker}
+              onRequireAuth={onRequireAuth}
               level={level + 1}
             />
           ))}
@@ -1034,6 +1070,7 @@ export const BlogCommentSection: React.FC<BlogCommentSectionProps> = ({
   currentUserRole,
   currentUserName,
   currentUserAvatar,
+  onRequireAuth,
   onAddComment,
   onLikeComment,
   onDislikeComment,
@@ -1078,6 +1115,15 @@ export const BlogCommentSection: React.FC<BlogCommentSectionProps> = ({
     stickerUrl?: string,
     mediaUrl?: string
   ) => {
+    if (!currentUserId) {
+      if (onRequireAuth) {
+        onRequireAuth();
+      } else {
+        showToast.info('Please sign in to post a comment');
+      }
+      return;
+    }
+
     if (onAddComment) {
       if (mediaUrl !== undefined) {
         await onAddComment(content, undefined, stickerUrl, mediaUrl);
@@ -1095,6 +1141,15 @@ export const BlogCommentSection: React.FC<BlogCommentSectionProps> = ({
     stickerUrl?: string,
     mediaUrl?: string
   ) => {
+    if (!currentUserId) {
+      if (onRequireAuth) {
+        onRequireAuth();
+      } else {
+        showToast.info('Please sign in to reply');
+      }
+      return;
+    }
+
     if (onAddComment) {
       if (mediaUrl !== undefined) {
         await onAddComment(content, parentId, stickerUrl, mediaUrl);
@@ -1107,21 +1162,53 @@ export const BlogCommentSection: React.FC<BlogCommentSectionProps> = ({
   };
 
   const handleLike = (commentId: string) => {
+    if (!currentUserId) {
+      if (onRequireAuth) {
+        onRequireAuth();
+      } else {
+        showToast.info('Please sign in to like this comment');
+      }
+      return;
+    }
     likeComment(commentId);
     onLikeComment?.(commentId);
   };
 
   const handleDislike = (commentId: string) => {
+    if (!currentUserId) {
+      if (onRequireAuth) {
+        onRequireAuth();
+      } else {
+        showToast.info('Please sign in to dislike this comment');
+      }
+      return;
+    }
     dislikeComment(commentId);
     onDislikeComment?.(commentId);
   };
 
   const handleReport = (commentId: string) => {
+    if (!currentUserId) {
+      if (onRequireAuth) {
+        onRequireAuth();
+      } else {
+        showToast.info('Please sign in to report a comment');
+      }
+      return;
+    }
     reportComment(commentId);
     onReportComment?.(commentId);
   };
 
   const handleToggleReaction = (commentId: string, emoji: string) => {
+    if (!currentUserId) {
+      if (onRequireAuth) {
+        onRequireAuth();
+      } else {
+        showToast.info('Please sign in to react to this comment');
+      }
+      return;
+    }
     toggleReaction(commentId, emoji, currentUserId);
     onToggleCommentReaction?.(commentId, emoji);
   };
@@ -1143,16 +1230,48 @@ export const BlogCommentSection: React.FC<BlogCommentSectionProps> = ({
           </CardTitle>
         </CardHeader>
         <CardContent>
-          {/* Main Comment Input Composer */}
+          {/* Main Comment Input Composer or Sign-in Prompt */}
           <div className="mb-6 sm:mb-8">
-            <CommentInputComposer
-              currentUserAvatar={currentUserAvatar}
-              currentUserName={currentUserName}
-              placeholder="Share your thoughts, insights, or ask a question..."
-              onSubmit={handleSubmitComment}
-              onUploadMedia={onUploadMedia}
-              renderEmojiStickerPicker={renderEmojiStickerPicker}
-            />
+            {!currentUserId ? (
+              <div className="p-5 sm:p-6 rounded-2xl bg-gradient-to-r from-primary-50/70 via-gray-50 to-primary-50/40 dark:from-primary-950/30 dark:via-gray-800/50 dark:to-primary-950/20 border border-primary-100 dark:border-primary-900/40 flex flex-col sm:flex-row items-center justify-between gap-4 text-center sm:text-left transition-all">
+                <div className="flex items-center gap-3.5">
+                  <div className="w-10 h-10 rounded-full bg-primary-100 dark:bg-primary-900/60 flex items-center justify-center text-primary-600 dark:text-primary-400 shrink-0 shadow-2xs">
+                    <LogIn className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h4 className="text-sm sm:text-base font-semibold text-gray-900 dark:text-gray-100">
+                      Join the discussion
+                    </h4>
+                    <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400 mt-0.5">
+                      Sign in to share your thoughts, reply to authors, and react to insights.
+                    </p>
+                  </div>
+                </div>
+                <Button
+                  variant="primary"
+                  size="sm"
+                  onClick={() => {
+                    if (onRequireAuth) {
+                      onRequireAuth();
+                    } else {
+                      showToast.info('Please sign in to comment');
+                    }
+                  }}
+                  className="shrink-0 rounded-xl px-4 py-2 font-semibold text-xs sm:text-sm shadow-sm hover:shadow"
+                >
+                  Sign in to Comment
+                </Button>
+              </div>
+            ) : (
+              <CommentInputComposer
+                currentUserAvatar={currentUserAvatar}
+                currentUserName={currentUserName}
+                placeholder="Share your thoughts, insights, or ask a question..."
+                onSubmit={handleSubmitComment}
+                onUploadMedia={onUploadMedia}
+                renderEmojiStickerPicker={renderEmojiStickerPicker}
+              />
+            )}
           </div>
 
           {/* Error State */}
@@ -1191,6 +1310,7 @@ export const BlogCommentSection: React.FC<BlogCommentSectionProps> = ({
                   currentUserRole={currentUserRole}
                   currentUserAvatar={currentUserAvatar}
                   currentUserName={currentUserName}
+                  onRequireAuth={onRequireAuth}
                   onLike={handleLike}
                   onDislike={handleDislike}
                   onReport={handleReport}

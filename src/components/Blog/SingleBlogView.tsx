@@ -96,6 +96,7 @@ export interface SingleBlogViewProps extends BlogTocOptions {
     onSelectSticker: (sticker: { url?: string; imageUrl?: string; name?: string }) => void;
     initialTab?: 'emojis' | 'stickers';
   }) => React.ReactNode;
+  onRequireAuth?: () => void;
   className?: string;
   maxWidth?: '7xl' | 'full' | 'none';
   noPadding?: boolean;
@@ -227,6 +228,7 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
   onDeleteComment,
   onUploadMedia,
   renderEmojiStickerPicker,
+  onRequireAuth,
   className = '',
   maxWidth = '7xl',
   noPadding = false,
@@ -356,6 +358,22 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
   }, [showReactionPicker, showPostStickerPicker]);
 
   const isPostLiked = Boolean(post?.hasLiked || post?.isLiked || post?.userReaction);
+
+  const handleRequireAuth = () => {
+    if (onRequireAuth) {
+      onRequireAuth();
+    } else {
+      showToast.info('Please sign in to react or comment');
+    }
+  };
+
+  const handlePostReaction = (emoji: string) => {
+    if (!currentUserId) {
+      handleRequireAuth();
+      return;
+    }
+    onTogglePostReaction?.(post.id, emoji);
+  };
 
   const formatDate = (dateString: string) => {
     return new Date(dateString).toLocaleDateString('en-US', {
@@ -1088,7 +1106,7 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
                               key={emoji}
                               type="button"
                               onClick={() => {
-                                onTogglePostReaction?.(post.id, emoji);
+                                handlePostReaction(emoji);
                                 setShowReactionPicker(false);
                               }}
                               className={cn(
@@ -1108,6 +1126,10 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
                         <button
                           type="button"
                           onClick={() => {
+                            if (!currentUserId) {
+                              handleRequireAuth();
+                              return;
+                            }
                             setShowReactionPicker(false);
                             setShowPostStickerPicker(true);
                           }}
@@ -1130,13 +1152,13 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
                             isOpen: showPostStickerPicker,
                             onClose: () => setShowPostStickerPicker(false),
                             onSelectEmoji: emoji => {
-                              onTogglePostReaction?.(post.id, emoji);
+                              handlePostReaction(emoji);
                               setShowPostStickerPicker(false);
                             },
                             onSelectSticker: sticker => {
                               const sUrl = sticker.url || sticker.imageUrl;
                               if (sUrl) {
-                                onTogglePostReaction?.(post.id, `sticker:${sUrl}`);
+                                handlePostReaction(`sticker:${sUrl}`);
                               }
                               setShowPostStickerPicker(false);
                             },
@@ -1162,7 +1184,7 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
                                   key={st.url || i}
                                   type="button"
                                   onClick={() => {
-                                    onTogglePostReaction?.(post.id, `sticker:${st.url}`);
+                                    handlePostReaction(`sticker:${st.url}`);
                                     setShowPostStickerPicker(false);
                                   }}
                                   className="p-1 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-700/60 transition-transform hover:scale-110 flex flex-col items-center gap-1 group"
@@ -1189,6 +1211,10 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
                       variant={isPostLiked ? 'primary' : 'outline'}
                       size={isBelow('sm') ? 'sm' : 'md'}
                       onClick={() => {
+                        if (!currentUserId) {
+                          handleRequireAuth();
+                          return;
+                        }
                         if (onTogglePostReaction) {
                           onTogglePostReaction(post.id, post.userReaction || '❤️');
                         } else if (onLikePost) {
@@ -1228,7 +1254,13 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
                     {/* Emoji Reaction Trigger */}
                     <button
                       type="button"
-                      onClick={() => setShowReactionPicker(prev => !prev)}
+                      onClick={() => {
+                        if (!currentUserId) {
+                          handleRequireAuth();
+                          return;
+                        }
+                        setShowReactionPicker(prev => !prev);
+                      }}
                       className={cn(
                         'p-2 rounded-xl border border-gray-200 dark:border-gray-700 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors text-gray-500 hover:text-gray-700 dark:hover:text-gray-300',
                         showReactionPicker && 'bg-gray-100 dark:bg-gray-800 text-primary-600'
@@ -1278,7 +1310,7 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
                           <button
                             key={reaction.emoji}
                             type="button"
-                            onClick={() => onTogglePostReaction?.(post.id, reaction.emoji)}
+                            onClick={() => handlePostReaction(reaction.emoji)}
                             className={cn(
                               'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium transition-all duration-150 border',
                               isUserReacted
@@ -1335,6 +1367,7 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
             onDeleteComment={onDeleteComment}
             onUploadMedia={onUploadMedia}
             renderEmojiStickerPicker={renderEmojiStickerPicker}
+            onRequireAuth={onRequireAuth}
           />
         </div>
 

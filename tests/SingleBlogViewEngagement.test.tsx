@@ -136,4 +136,31 @@ describe('SingleBlogView Engagement & Reactions', () => {
 
     expect(handleSharePost).toHaveBeenCalledWith('post-100', 'modal');
   });
+
+  it('calls onRequireAuth when unauthenticated user attempts to like or react', async () => {
+    const user = userEvent.setup();
+    const handleRequireAuth = jest.fn();
+    const handleTogglePostReaction = jest.fn();
+
+    render(
+      <SingleBlogView
+        post={mockPost}
+        currentUserId={undefined}
+        onRequireAuth={handleRequireAuth}
+        onTogglePostReaction={handleTogglePostReaction}
+      />
+    );
+
+    // Click the like button
+    const likeBtn = screen.getByRole('button', { name: /❤️ Liked/i });
+    await user.click(likeBtn);
+
+    expect(handleRequireAuth).toHaveBeenCalled();
+    expect(handleTogglePostReaction).not.toHaveBeenCalled();
+
+    // Click reaction pill
+    const firePill = screen.getByRole('button', { name: /🔥 5/i });
+    await user.click(firePill);
+    expect(handleRequireAuth).toHaveBeenCalledTimes(2);
+  });
 });

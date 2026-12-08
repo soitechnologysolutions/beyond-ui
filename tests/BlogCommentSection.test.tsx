@@ -308,4 +308,52 @@ describe('BlogCommentSection Component', () => {
     );
     expect(screen.getByText('4')).toBeInTheDocument();
   });
+
+  it('displays sign-in prompt when unauthenticated and calls onRequireAuth when clicked', async () => {
+    const user = userEvent.setup();
+    const handleRequireAuth = jest.fn();
+
+    render(
+      <BlogCommentSection
+        postId="post-1"
+        initialComments={mockComments}
+        currentUserId={undefined}
+        onRequireAuth={handleRequireAuth}
+      />
+    );
+
+    expect(screen.getByText(/Join the discussion/i)).toBeInTheDocument();
+    const signInBtn = screen.getByRole('button', { name: /Sign in to Comment/i });
+    await user.click(signInBtn);
+
+    expect(handleRequireAuth).toHaveBeenCalled();
+  });
+
+  it('calls onRequireAuth when unauthenticated user attempts to interact with existing comments', async () => {
+    const user = userEvent.setup();
+    const handleRequireAuth = jest.fn();
+    const handleLikeComment = jest.fn();
+
+    render(
+      <BlogCommentSection
+        postId="post-1"
+        initialComments={mockComments}
+        currentUserId={undefined}
+        onRequireAuth={handleRequireAuth}
+        onLikeComment={handleLikeComment}
+      />
+    );
+
+    // Attempt to like a comment (the love button with count 3)
+    const loveBtn = screen.getByRole('button', { name: /3/i });
+    await user.click(loveBtn);
+
+    expect(handleRequireAuth).toHaveBeenCalled();
+    expect(handleLikeComment).not.toHaveBeenCalled();
+
+    // Attempt to reply
+    const replyBtn = screen.getAllByRole('button', { name: /^Reply$/i })[0];
+    await user.click(replyBtn);
+    expect(handleRequireAuth).toHaveBeenCalledTimes(2);
+  });
 });
