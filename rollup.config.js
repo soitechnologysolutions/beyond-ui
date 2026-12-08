@@ -42,7 +42,8 @@ const barrelInputs = [
   "src/components/PageLayout/index.ts",
   "src/components/Email/index.ts",
   "src/components/Diagram/index.ts",
-  "src/components/Payment/index.ts"
+  "src/components/Payment/index.ts",
+  "src/components/QrCode/index.ts"
 ];
 
 const externals = [

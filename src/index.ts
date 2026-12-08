@@ -38,6 +38,7 @@ export * from "./components/SafeImage";
 export * from "./components/ChatWidget";
 export * from "./components/Email"
 export * from "./components/Payment"
+export * from "./components/QrCode"
 
 
 
