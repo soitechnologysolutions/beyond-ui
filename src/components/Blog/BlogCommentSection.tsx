@@ -29,6 +29,8 @@ import { showToast } from '../Toast';
 import { useBreakpoint } from '../../hooks/useBreakpoint';
 import { useComments } from './hooks/useComments';
 import { cn } from '../../utils/cn';
+import { SafeImage } from '../SafeImage';
+import { resolveMediaUrl as defaultResolveMediaUrl } from '../../utils/media';
 import type { BlogComment, BlogReactionItem } from './types';
 
 export const AVAILABLE_BLOG_REACTIONS = ['👍', '❤️', '😂', '🎉', '🔥', '🚀', '👀', '👏'];
@@ -99,6 +101,8 @@ export interface BlogCommentSectionProps {
     initialTab?: 'emojis' | 'stickers';
   }) => React.ReactNode;
   className?: string;
+  resolveMediaUrl?: (url?: string) => string;
+  apiBaseUrl?: string;
 }
 
 interface CommentInputComposerProps {
@@ -112,6 +116,7 @@ interface CommentInputComposerProps {
   renderEmojiStickerPicker?: BlogCommentSectionProps['renderEmojiStickerPicker'];
   autoFocus?: boolean;
   isCompact?: boolean;
+  resolveMediaUrl?: (url?: string) => string;
 }
 
 const CommentInputComposer: React.FC<CommentInputComposerProps> = ({
@@ -125,6 +130,7 @@ const CommentInputComposer: React.FC<CommentInputComposerProps> = ({
   renderEmojiStickerPicker,
   autoFocus = false,
   isCompact = false,
+  resolveMediaUrl,
 }) => {
   const [content, setContent] = useState('');
   const [attachedSticker, setAttachedSticker] = useState<{ url?: string; imageUrl?: string; name?: string } | null>(null);
@@ -238,9 +244,10 @@ const CommentInputComposer: React.FC<CommentInputComposerProps> = ({
         {/* Attached Sticker Preview Chip */}
         {attachedSticker && (
           <div className="flex items-center gap-2 p-1 px-2.5 bg-primary-50 dark:bg-primary-950/40 border border-primary-200 dark:border-primary-800 rounded-xl text-xs text-gray-900 dark:text-gray-100 animate-in fade-in duration-150 shadow-2xs">
-            <img
-              src={attachedSticker.url || attachedSticker.imageUrl}
+            <SafeImage
+              src={resolveMediaUrl ? resolveMediaUrl(attachedSticker.url || attachedSticker.imageUrl) : (attachedSticker.url || attachedSticker.imageUrl)}
               alt={attachedSticker.name || 'Sticker'}
+              resolveUrl={false}
               className="w-7 h-7 object-contain drop-shadow"
             />
             <span className="text-[11px] font-semibold">{attachedSticker.name || 'Sticker'}</span>
@@ -259,9 +266,10 @@ const CommentInputComposer: React.FC<CommentInputComposerProps> = ({
         {attachedMedia && (
           <div className="flex items-center gap-2 p-1 px-2.5 bg-gray-100 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl text-xs text-gray-900 dark:text-gray-100 animate-in fade-in duration-150 shadow-2xs">
             {isImageAttachment(attachedMedia.url, attachedMedia.name) ? (
-              <img
-                src={attachedMedia.url}
+              <SafeImage
+                src={resolveMediaUrl ? resolveMediaUrl(attachedMedia.url) : attachedMedia.url}
                 alt={attachedMedia.name}
+                resolveUrl={false}
                 className="w-7 h-7 rounded-lg object-cover border border-gray-200 dark:border-gray-700"
               />
             ) : (
@@ -286,7 +294,7 @@ const CommentInputComposer: React.FC<CommentInputComposerProps> = ({
       <div className="flex items-start gap-2.5 sm:gap-3">
         {!isCompact && (
           <Avatar size="sm" className="shrink-0 mt-1 hidden sm:flex">
-            <AvatarImage src={currentUserAvatar} />
+            <AvatarImage src={resolveMediaUrl ? resolveMediaUrl(currentUserAvatar) : currentUserAvatar} />
             <AvatarFallback>{(currentUserName || 'U')[0].toUpperCase()}</AvatarFallback>
           </Avatar>
         )}
@@ -427,9 +435,10 @@ const CommentInputComposer: React.FC<CommentInputComposerProps> = ({
                           }}
                           className="flex flex-col items-center p-2 rounded-xl border border-gray-100 dark:border-gray-700 hover:bg-primary-50/50 dark:hover:bg-primary-950/30 transition hover:scale-105"
                         >
-                          <img
-                            src={sticker.url}
+                          <SafeImage
+                            src={resolveMediaUrl ? resolveMediaUrl(sticker.url) : sticker.url}
                             alt={sticker.name}
+                            resolveUrl={false}
                             className="w-12 h-12 object-contain rounded-lg"
                           />
                           <span className="text-[10px] text-gray-600 dark:text-gray-300 font-medium mt-1">
@@ -515,6 +524,7 @@ interface CommentItemProps {
   onUploadMedia?: (file: File) => Promise<string>;
   renderEmojiStickerPicker?: BlogCommentSectionProps['renderEmojiStickerPicker'];
   level?: number;
+  resolveMediaUrl?: (url?: string) => string;
 }
 
 const CommentItem: React.FC<CommentItemProps> = ({
@@ -534,6 +544,7 @@ const CommentItem: React.FC<CommentItemProps> = ({
   onUploadMedia,
   renderEmojiStickerPicker,
   level = 0,
+  resolveMediaUrl,
 }) => {
   const [showReplyForm, setShowReplyForm] = useState(false);
   const [showReactionsToolbar, setShowReactionsToolbar] = useState(false);
@@ -681,7 +692,7 @@ const CommentItem: React.FC<CommentItemProps> = ({
     >
       <div className="flex items-start space-x-3 mb-2">
         <Avatar size={isBelow('sm') ? 'sm' : 'md'} className="shrink-0 mt-0.5">
-          <AvatarImage src={comment.author?.avatar} />
+          <AvatarImage src={resolveMediaUrl ? resolveMediaUrl(comment.author?.avatar) : comment.author?.avatar} />
           <AvatarFallback>{(authorName || 'G')[0].toUpperCase()}</AvatarFallback>
         </Avatar>
 
@@ -725,9 +736,10 @@ const CommentItem: React.FC<CommentItemProps> = ({
           {/* Attached Sticker Preview */}
           {comment.stickerUrl && (
             <div className="mb-2.5 pt-0.5">
-              <img
-                src={comment.stickerUrl}
+              <SafeImage
+                src={resolveMediaUrl ? resolveMediaUrl(comment.stickerUrl) : comment.stickerUrl}
                 alt="Comment Sticker"
+                resolveUrl={false}
                 className="w-16 h-16 sm:w-20 sm:h-20 object-contain drop-shadow select-none hover:scale-105 transition-transform rounded-xl"
               />
             </div>
@@ -738,15 +750,16 @@ const CommentItem: React.FC<CommentItemProps> = ({
             <div className="mb-2.5 pt-0.5">
               {isImageAttachment(comment.mediaUrl) ? (
                 <div className="relative group/img max-w-sm">
-                  <img
-                    src={comment.mediaUrl}
+                  <SafeImage
+                    src={resolveMediaUrl ? resolveMediaUrl(comment.mediaUrl) : comment.mediaUrl}
                     alt="Comment attachment"
-                    onClick={() => window.open(comment.mediaUrl, '_blank')}
+                    resolveUrl={false}
+                    onClick={() => window.open(resolveMediaUrl ? resolveMediaUrl(comment.mediaUrl) : comment.mediaUrl, '_blank')}
                     className="max-h-56 sm:max-h-64 rounded-xl object-contain border border-gray-200 dark:border-gray-800 shadow-2xs cursor-pointer hover:opacity-95 transition"
                   />
                   <button
                     type="button"
-                    onClick={() => window.open(comment.mediaUrl, '_blank')}
+                    onClick={() => window.open(resolveMediaUrl ? resolveMediaUrl(comment.mediaUrl) : comment.mediaUrl, '_blank')}
                     className="absolute bottom-2 right-2 p-1.5 bg-black/60 hover:bg-black/80 text-white rounded-lg opacity-0 group-hover/img:opacity-100 transition shadow"
                     title="Open image in new tab"
                   >
@@ -755,7 +768,7 @@ const CommentItem: React.FC<CommentItemProps> = ({
                 </div>
               ) : (
                 <a
-                  href={comment.mediaUrl}
+                  href={resolveMediaUrl ? resolveMediaUrl(comment.mediaUrl) : comment.mediaUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 border border-gray-200 dark:border-gray-700 text-xs font-medium text-gray-800 dark:text-gray-200 transition"
@@ -894,9 +907,10 @@ const CommentItem: React.FC<CommentItemProps> = ({
                     )}
                   >
                     {isSticker ? (
-                      <img
-                        src={stickerSrc}
+                      <SafeImage
+                        src={resolveMediaUrl ? resolveMediaUrl(stickerSrc) : stickerSrc}
                         alt="Reaction"
+                        resolveUrl={false}
                         className="w-4 h-4 object-contain rounded drop-shadow-2xs"
                       />
                     ) : (
@@ -1006,6 +1020,7 @@ const CommentItem: React.FC<CommentItemProps> = ({
                 renderEmojiStickerPicker={renderEmojiStickerPicker}
                 autoFocus
                 isCompact
+                resolveMediaUrl={resolveMediaUrl}
               />
             </div>
           )}
@@ -1055,6 +1070,7 @@ const CommentItem: React.FC<CommentItemProps> = ({
               renderEmojiStickerPicker={renderEmojiStickerPicker}
               onRequireAuth={onRequireAuth}
               level={level + 1}
+              resolveMediaUrl={resolveMediaUrl}
             />
           ))}
         </div>
@@ -1080,7 +1096,19 @@ export const BlogCommentSection: React.FC<BlogCommentSectionProps> = ({
   onUploadMedia,
   renderEmojiStickerPicker,
   className = '',
+  resolveMediaUrl: customResolveMediaUrl,
+  apiBaseUrl,
 }) => {
+  const resolveMedia = React.useCallback(
+    (url?: string | null) => {
+      if (!url || typeof url !== 'string') return '';
+      if (customResolveMediaUrl) {
+        return customResolveMediaUrl(url);
+      }
+      return defaultResolveMediaUrl(url, apiBaseUrl);
+    },
+    [customResolveMediaUrl, apiBaseUrl]
+  );
   const {
     comments,
     loading,
@@ -1270,6 +1298,7 @@ export const BlogCommentSection: React.FC<BlogCommentSectionProps> = ({
                 onSubmit={handleSubmitComment}
                 onUploadMedia={onUploadMedia}
                 renderEmojiStickerPicker={renderEmojiStickerPicker}
+                resolveMediaUrl={resolveMedia}
               />
             )}
           </div>
@@ -1319,6 +1348,7 @@ export const BlogCommentSection: React.FC<BlogCommentSectionProps> = ({
                   onDelete={handleDelete}
                   onUploadMedia={onUploadMedia}
                   renderEmojiStickerPicker={renderEmojiStickerPicker}
+                  resolveMediaUrl={resolveMedia}
                 />
               ))
             )}

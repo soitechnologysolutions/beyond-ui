@@ -21,6 +21,7 @@ export interface BlogPdfViewerModalProps {
   onClose: () => void;
   title?: string;
   className?: string;
+  resolveMediaUrl?: (url?: string) => string;
 }
 
 export const BlogPdfViewerModal: React.FC<BlogPdfViewerModalProps> = ({
@@ -29,6 +30,7 @@ export const BlogPdfViewerModal: React.FC<BlogPdfViewerModalProps> = ({
   onClose,
   title,
   className,
+  resolveMediaUrl,
 }) => {
   const [zoom, setZoom] = useState<number>(1);
   const [rotation, setRotation] = useState<number>(0);
@@ -78,7 +80,8 @@ export const BlogPdfViewerModal: React.FC<BlogPdfViewerModalProps> = ({
   const toggleFullscreen = () => setIsFullscreen(prev => !prev);
 
   const displayTitle = title || attachment.originalName || 'Document Preview';
-  const pdfUrl = attachment.url;
+  const rawPdfUrl = attachment.url;
+  const pdfUrl = resolveMediaUrl ? resolveMediaUrl(rawPdfUrl) : rawPdfUrl;
 
   return (
     <div

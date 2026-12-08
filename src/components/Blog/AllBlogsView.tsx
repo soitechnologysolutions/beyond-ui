@@ -29,6 +29,8 @@ import {
 import { useBreakpoint } from '../../hooks/useBreakpoint';
 import { useBlog } from './hooks/useBlog';
 import { BlogNewsletterCard } from './BlogNewsletterCard';
+import { SafeImage } from '../SafeImage';
+import { resolveMediaUrl as defaultResolveMediaUrl } from '../../utils/media';
 import type { BlogPost, BlogFilters, BlogCategory, BlogNewsletterSubscribeFn } from './types';
 import { sampleBlogCategories } from './data/sampleData';
 
@@ -51,6 +53,8 @@ export interface AllBlogsViewProps {
   newsletterDescription?: string;
   newsletterPlaceholder?: string;
   newsletterButtonText?: string;
+  resolveMediaUrl?: (url?: string) => string;
+  apiBaseUrl?: string;
 }
 
 export const AllBlogsView: React.FC<AllBlogsViewProps> = ({
@@ -72,7 +76,19 @@ export const AllBlogsView: React.FC<AllBlogsViewProps> = ({
   newsletterDescription,
   newsletterPlaceholder,
   newsletterButtonText,
+  resolveMediaUrl: customResolveMediaUrl,
+  apiBaseUrl,
 }) => {
+  const resolveMedia = React.useCallback(
+    (url?: string | null) => {
+      if (!url || typeof url !== 'string') return '';
+      if (customResolveMediaUrl) {
+        return customResolveMediaUrl(url);
+      }
+      return defaultResolveMediaUrl(url, apiBaseUrl);
+    },
+    [customResolveMediaUrl, apiBaseUrl]
+  );
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
   const [showFilters, setShowFilters] = useState(false);
   const [showDesktopSidebar, setShowDesktopSidebar] = useState(false);
@@ -169,9 +185,10 @@ export const AllBlogsView: React.FC<AllBlogsViewProps> = ({
           onClick={() => onPostClick?.(post)}
         >
           <div className="w-full lg:w-1/2 aspect-[16/10] lg:aspect-auto bg-gray-100 dark:bg-gray-800 overflow-hidden relative shrink-0">
-            <img
-              src={coverImg}
+            <SafeImage
+              src={resolveMedia(coverImg)}
               alt={post.title}
+              resolveUrl={false}
               className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
             />
             <div className="absolute top-4 left-4 right-4 flex flex-wrap items-center justify-between gap-1.5">
@@ -222,7 +239,7 @@ export const AllBlogsView: React.FC<AllBlogsViewProps> = ({
             <div className="pt-6 border-t border-gray-100 dark:border-gray-800/80 flex items-center justify-between gap-3 mt-6">
               <div className="flex items-center gap-3 min-w-0 flex-1">
                 <Avatar size="md" className="shrink-0">
-                  <AvatarImage src={post.author?.avatar} />
+                  <AvatarImage src={resolveMedia(post.author?.avatar)} />
                   <AvatarFallback>{(post.author?.name || 'E')[0]}</AvatarFallback>
                 </Avatar>
                 <div className="min-w-0 flex-1">
@@ -275,9 +292,10 @@ export const AllBlogsView: React.FC<AllBlogsViewProps> = ({
               : 'aspect-[16/10] w-full'
           } bg-gray-100 dark:bg-gray-800 overflow-hidden relative shrink-0`}
         >
-          <img
-            src={coverImg}
+          <SafeImage
+            src={resolveMedia(coverImg)}
             alt={post.title}
+            resolveUrl={false}
             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
           />
           <div className="absolute top-3 left-3 right-3 flex flex-wrap items-center justify-between gap-1.5">
@@ -329,7 +347,7 @@ export const AllBlogsView: React.FC<AllBlogsViewProps> = ({
           <div className="pt-4 border-t border-gray-100 dark:border-gray-800/80 flex items-center justify-between gap-2.5">
             <div className="flex items-center gap-2.5 min-w-0 flex-1">
               <Avatar size="sm" className="shrink-0">
-                <AvatarImage src={post.author?.avatar} />
+                <AvatarImage src={resolveMedia(post.author?.avatar)} />
                 <AvatarFallback>{(post.author?.name || 'E')[0]}</AvatarFallback>
               </Avatar>
               <div className="min-w-0 flex-1">

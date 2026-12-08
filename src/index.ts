@@ -34,7 +34,8 @@ export * from './components/Blog';
 export * from './components/CodeHighlight';
 export * from './components/Diagram';
 export * from "./components/Image";
-export * from "./components/ChatWidget"
+export * from "./components/SafeImage";
+export * from "./components/ChatWidget";
 export * from "./components/Email"
 export * from "./components/Payment"
 
@@ -52,6 +53,7 @@ export * from './hooks/useIntersectionObserver';
 
 // Utils
 export * from './utils/cn';
+export * from './utils/media';
 
 // Theme
 export * from './theme/default';

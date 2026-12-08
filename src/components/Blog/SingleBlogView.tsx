@@ -52,6 +52,8 @@ import { BlogNewsletterCard } from './BlogNewsletterCard';
 import { BlogPdfViewerModal } from './BlogPdfViewerModal';
 import { useBlogLayout } from './BlogLayout';
 import { cn } from '../../utils/cn';
+import { SafeImage } from '../SafeImage';
+import { resolveMediaUrl as defaultResolveMediaUrl } from '../../utils/media';
 import type {
   BlogPost,
   BlogCategory,
@@ -106,6 +108,8 @@ export interface SingleBlogViewProps extends BlogTocOptions {
   newsletterDescription?: string;
   newsletterPlaceholder?: string;
   newsletterButtonText?: string;
+  resolveMediaUrl?: (url?: string) => string;
+  apiBaseUrl?: string;
 }
 
 function formatFileSize(bytes?: number): string {
@@ -244,7 +248,20 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
   newsletterDescription,
   newsletterPlaceholder,
   newsletterButtonText,
+  resolveMediaUrl: customResolveMediaUrl,
+  apiBaseUrl,
 }) => {
+  const resolveMedia = React.useCallback(
+    (url?: string | null) => {
+      if (!url || typeof url !== 'string') return '';
+      if (customResolveMediaUrl) {
+        return customResolveMediaUrl(url);
+      }
+      return defaultResolveMediaUrl(url, apiBaseUrl);
+    },
+    [customResolveMediaUrl, apiBaseUrl]
+  );
+
   const layoutContext = useBlogLayout();
   const effectiveShowToc = showTableOfContents ?? layoutContext?.showTableOfContents ?? true;
   const effectiveTocPosition = tocPosition ?? layoutContext?.tocPosition ?? 'right';
@@ -447,17 +464,36 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
         </h3>
       ),
       hr: (props: any) => <hr className="my-8 border-border" {...props} />,
-      a: ({ href, children, ...props }: any) => (
-        <a
-          href={href}
-          className="text-primary-600 dark:text-primary-400 font-medium underline underline-offset-2 hover:text-primary-700 dark:hover:text-primary-300 transition-colors"
-          target={href?.startsWith('http') ? '_blank' : undefined}
-          rel={href?.startsWith('http') ? 'noopener noreferrer' : undefined}
-          {...props}
-        >
-          {children}
-        </a>
-      ),
+      img: ({ src, alt, ...props }: any) => {
+        const resolvedSrc = resolveMedia(src);
+        return (
+          <SafeImage
+            src={resolvedSrc}
+            alt={alt || 'Article illustration'}
+            resolveUrl={false}
+            className="rounded-2xl max-w-full h-auto my-6 border border-gray-200 dark:border-gray-800 shadow-sm object-cover"
+            {...props}
+          />
+        );
+      },
+      a: ({ href, children, ...props }: any) => {
+        const isMediaDownload =
+          href &&
+          (/^(?:\/?api\/)?uploads\//i.test(href) ||
+            /\.(?:pdf|zip|tar|gz|docx?|xlsx?|pptx?|mp4|webm|mp3|wav|png|jpe?g|webp|gif|svg)$/i.test(href));
+        const finalHref = isMediaDownload ? resolveMedia(href) : href;
+        return (
+          <a
+            href={finalHref}
+            className="text-primary-600 dark:text-primary-400 font-medium underline underline-offset-2 hover:text-primary-700 dark:hover:text-primary-300 transition-colors"
+            target={finalHref?.startsWith('http') ? '_blank' : undefined}
+            rel={finalHref?.startsWith('http') ? 'noopener noreferrer' : undefined}
+            {...props}
+          >
+            {children}
+          </a>
+        );
+      },
       table: ({ children, ...props }: any) => (
         <div className="w-full overflow-x-auto my-6 border border-border rounded-xl shadow-xs not-prose bg-card/60">
           <table className="w-full text-left border-collapse text-sm" {...props}>
@@ -625,7 +661,7 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
         );
       },
     }),
-    []
+    [resolveMedia]
   );
 
   const containerMaxWidthClass =
@@ -712,7 +748,7 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-6 pb-4 sm:pb-6 border-b border-gray-200 dark:border-gray-800 space-y-4 sm:space-y-0">
                 <div className="flex items-center space-x-3 sm:space-x-4">
                   <Avatar size={isBelow('sm') ? 'sm' : 'lg'}>
-                    <AvatarImage src={post.author?.avatar} />
+                    <AvatarImage src={resolveMedia(post.author?.avatar)} />
                     <AvatarFallback>
                       {(post.author?.name || 'E')[0]}
                     </AvatarFallback>
@@ -780,9 +816,10 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
               {/* Cover Image */}
               {(post.coverImage || post.seoMeta?.ogImage) && (
                 <div className="aspect-video bg-gray-100 dark:bg-gray-800 rounded-2xl mb-6 sm:mb-8 overflow-hidden shadow-sm">
-                  <img
-                    src={post.coverImage || post.seoMeta?.ogImage}
+                  <SafeImage
+                    src={resolveMedia(post.coverImage || post.seoMeta?.ogImage)}
                     alt={post.title}
+                    resolveUrl={false}
                     className="w-full h-full object-cover"
                   />
                 </div>
@@ -869,7 +906,7 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
                           </div>
                           <video
                             controls
-                            src={att.url}
+                            src={resolveMedia(att.url)}
                             className="w-full max-h-96 rounded-xl bg-black"
                           />
                         </div>
@@ -889,7 +926,7 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
                             </span>
                             <Badge variant="secondary">{extBadge}</Badge>
                           </div>
-                          <audio controls src={att.url} className="w-full" />
+                          <audio controls src={resolveMedia(att.url)} className="w-full" />
                         </div>
                       );
                     }
@@ -898,15 +935,16 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
                       return (
                         <a
                           key={att.id || att.url}
-                          href={att.url}
+                          href={resolveMedia(att.url)}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="group rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 overflow-hidden hover:shadow-md transition-all flex flex-col"
                         >
                           <div className="aspect-video bg-gray-100 dark:bg-gray-800 overflow-hidden">
-                            <img
-                              src={att.url}
+                            <SafeImage
+                              src={resolveMedia(att.url)}
                               alt={att.originalName}
+                              resolveUrl={false}
                               className="w-full h-full object-cover group-hover:scale-105 transition-transform"
                             />
                           </div>
@@ -964,7 +1002,7 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
                               Preview
                             </button>
                             <a
-                              href={att.url}
+                              href={resolveMedia(att.url)}
                               download={att.originalName}
                               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-primary-600 hover:bg-primary-700 text-white text-xs font-semibold transition-colors shadow-sm"
                             >
@@ -979,7 +1017,7 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
                     return (
                       <a
                         key={att.id || att.url}
-                        href={att.url}
+                        href={resolveMedia(att.url)}
                         target="_blank"
                         rel="noopener noreferrer"
                         download={att.originalName}
@@ -1050,7 +1088,7 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
                       size={isBelow('sm') ? 'md' : 'lg'}
                       className="mx-auto sm:mx-0"
                     >
-                      <AvatarImage src={post.author?.avatar} />
+                      <AvatarImage src={resolveMedia(post.author?.avatar)} />
                       <AvatarFallback>
                         {(post.author?.name || 'E')[0]}
                       </AvatarFallback>
@@ -1190,9 +1228,10 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
                                   className="p-1 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-700/60 transition-transform hover:scale-110 flex flex-col items-center gap-1 group"
                                   title={st.name}
                                 >
-                                  <img
-                                    src={st.url}
+                                  <SafeImage
+                                    src={resolveMedia(st.url)}
                                     alt={st.name}
+                                    resolveUrl={false}
                                     className="w-10 h-10 object-contain rounded-lg shadow-sm"
                                   />
                                   <span className="text-[10px] text-gray-500 dark:text-gray-400 truncate max-w-full">
@@ -1229,9 +1268,10 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
                       )}
                     >
                       {isPostLiked && post.userReaction && isStickerReaction(post.userReaction) ? (
-                        <img
-                          src={getStickerUrlFromReaction(post.userReaction)}
+                        <SafeImage
+                          src={resolveMedia(getStickerUrlFromReaction(post.userReaction))}
                           alt="sticker"
+                          resolveUrl={false}
                           className="w-4 h-4 object-contain rounded mr-2 inline-block"
                         />
                       ) : (
@@ -1319,9 +1359,10 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
                             )}
                           >
                             {isSticker ? (
-                              <img
-                                src={getStickerUrlFromReaction(reaction.emoji)}
+                              <SafeImage
+                                src={resolveMedia(getStickerUrlFromReaction(reaction.emoji))}
                                 alt="sticker"
+                                resolveUrl={false}
                                 className="w-4 h-4 object-contain rounded"
                               />
                             ) : (
@@ -1368,6 +1409,8 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
             onUploadMedia={onUploadMedia}
             renderEmojiStickerPicker={renderEmojiStickerPicker}
             onRequireAuth={onRequireAuth}
+            resolveMediaUrl={resolveMedia}
+            apiBaseUrl={apiBaseUrl}
           />
         </div>
 
@@ -1421,13 +1464,14 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
               >
                 <div>
                   <div className="aspect-[16/10] bg-gray-100 dark:bg-gray-800 overflow-hidden">
-                    <img
-                      src={
+                    <SafeImage
+                      src={resolveMedia(
                         relatedPost.coverImage ||
                         relatedPost.seoMeta?.ogImage ||
                         'https://images.unsplash.com/photo-1540555700478-4be289fbecef?auto=format&fit=crop&w=600&q=80'
-                      }
+                      )}
                       alt={relatedPost.title}
+                      resolveUrl={false}
                       className="w-full h-full object-cover hover:scale-105 transition-transform duration-300"
                     />
                   </div>
@@ -1464,6 +1508,7 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
         isOpen={Boolean(previewPdfAttachment)}
         attachment={previewPdfAttachment}
         onClose={() => setPreviewPdfAttachment(null)}
+        resolveMediaUrl={resolveMedia}
       />
     </div>
   );
