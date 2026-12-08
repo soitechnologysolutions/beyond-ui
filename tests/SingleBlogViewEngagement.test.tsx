@@ -137,6 +137,43 @@ describe('SingleBlogView Engagement & Reactions', () => {
     expect(handleSharePost).toHaveBeenCalledWith('post-100', 'modal');
   });
 
+  it('triggers onOpenShareStudio when clicking top Share Studio button', async () => {
+    const user = userEvent.setup();
+    const handleOpenShareStudio = jest.fn();
+
+    render(
+      <SingleBlogView
+        post={mockPost}
+        currentUserId="user-1"
+        onOpenShareStudio={handleOpenShareStudio}
+      />
+    );
+
+    const topShareStudioBtn = screen.getByRole('button', { name: /Launch Share & SEO Studio/i });
+    expect(topShareStudioBtn).toBeInTheDocument();
+    await user.click(topShareStudioBtn);
+
+    expect(handleOpenShareStudio).toHaveBeenCalledWith(mockPost);
+  });
+
+  it('triggers onSharePost with studio platform when clicking top Share Studio button and onOpenShareStudio is not provided', async () => {
+    const user = userEvent.setup();
+    const handleSharePost = jest.fn();
+
+    render(
+      <SingleBlogView
+        post={mockPost}
+        currentUserId="user-1"
+        onSharePost={handleSharePost}
+      />
+    );
+
+    const topShareStudioBtn = screen.getByRole('button', { name: /Launch Share & SEO Studio/i });
+    await user.click(topShareStudioBtn);
+
+    expect(handleSharePost).toHaveBeenCalledWith('post-100', 'studio');
+  });
+
   it('calls onRequireAuth when unauthenticated user attempts to like or react', async () => {
     const user = userEvent.setup();
     const handleRequireAuth = jest.fn();

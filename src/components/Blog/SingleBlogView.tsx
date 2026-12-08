@@ -51,6 +51,7 @@ import { BlogSidebar } from './BlogSidebar';
 import { BlogTableOfContents } from './BlogTableOfContents';
 import { BlogNewsletterCard } from './BlogNewsletterCard';
 import { BlogPdfViewerModal } from './BlogPdfViewerModal';
+import { SocialShareStudioModal } from './SocialShareStudioModal';
 import { useBlogLayout } from './BlogLayout';
 import { cn } from '../../utils/cn';
 import { SafeImage } from '../SafeImage';
@@ -82,6 +83,8 @@ export interface SingleBlogViewProps extends BlogTocOptions {
   onPostClick?: (post: BlogPost) => void;
   onLikePost?: (postId: string) => void;
   onSharePost?: (postId: string, platform: string) => void;
+  onOpenShareStudio?: (post: BlogPost) => void;
+  showShareStudio?: boolean;
   onAddComment?: (
     content: string,
     parentId?: string,
@@ -231,6 +234,8 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
   onPostClick,
   onLikePost,
   onSharePost,
+  onOpenShareStudio,
+  showShareStudio = true,
   onAddComment,
   onLikeComment,
   onDislikeComment,
@@ -401,6 +406,18 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
     const targetUrl = (shareUrls as any)[platform];
     if (targetUrl) {
       window.open(targetUrl, '_blank', 'width=600,height=500');
+    }
+  };
+
+  const [internalShareStudioOpen, setInternalShareStudioOpen] = useState(false);
+
+  const handleOpenShareStudio = () => {
+    if (onOpenShareStudio) {
+      onOpenShareStudio(post);
+    } else if (onSharePost) {
+      onSharePost(String(post.id), 'studio');
+    } else {
+      setInternalShareStudioOpen(true);
     }
   };
 
@@ -854,6 +871,20 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
 
                 {/* Social Sharing & Print Export Toolbar */}
                 <div className="flex items-center space-x-1 sm:space-x-2 print:hidden">
+                  {showShareStudio !== false && (
+                    <Button
+                      variant="outline"
+                      size={isBelow('sm') ? 'sm' : 'md'}
+                      onClick={handleOpenShareStudio}
+                      className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 h-auto text-xs sm:text-sm font-medium border-primary-200 dark:border-primary-800/60 bg-primary-50/70 hover:bg-primary-100 dark:bg-primary-950/40 dark:hover:bg-primary-900/50 text-primary-700 dark:text-primary-300 transition-colors shadow-xs"
+                      title="Launch Share & SEO Studio"
+                      aria-label="Launch Share & SEO Studio"
+                    >
+                      <Share2 className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-primary-600 dark:text-primary-400" />
+                      <span className="hidden sm:inline">Share Studio</span>
+                      <span className="sm:hidden">Share</span>
+                    </Button>
+                  )}
                   <Button
                     variant="ghost"
                     size={isBelow('sm') ? 'sm' : 'md'}
@@ -1421,10 +1452,12 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
                       variant="outline"
                       size={isBelow('sm') ? 'sm' : 'md'}
                       onClick={() => {
-                        if (onSharePost) {
+                        if (onOpenShareStudio) {
+                          onOpenShareStudio(post);
+                        } else if (onSharePost) {
                           onSharePost(post.id, 'modal');
                         } else {
-                          handleShare('copy');
+                          setInternalShareStudioOpen(true);
                         }
                       }}
                       className="flex-1 sm:flex-none border-gray-200 dark:border-gray-700"
@@ -1647,6 +1680,17 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
         attachment={previewPdfAttachment}
         onClose={() => setPreviewPdfAttachment(null)}
         resolveMediaUrl={resolveMedia}
+      />
+
+      {/* Social Share & SEO Studio Modal Fallback */}
+      <SocialShareStudioModal
+        open={internalShareStudioOpen}
+        onOpenChange={setInternalShareStudioOpen}
+        item={post}
+        type="blog"
+        tenantName={brandName || tenantName || 'Beyond'}
+        apiBaseUrl={apiBaseUrl}
+        readOnly={true}
       />
     </div>
   );

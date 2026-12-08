@@ -1013,4 +1013,10 @@ export const SocialShareStudioModal: React.FC<SocialShareStudioModalProps> = ({
   );
 };
 
+export {
+  buildShareGatewayUrl,
+  buildSocialShareUrls,
+  formatShareSnippet,
+  extractHashtags,
+};
 export default SocialShareStudioModal;

@@ -12,3 +12,13 @@ export * from './SocialShareStudioModal';
 export * from './hooks';
 export * from '../Diagram/MermaidDiagram';
 export * from '../../utils/blogPdfExport';
+export * from '../../utils/socialShare';
+export {
+  buildShareGatewayUrl,
+  buildSocialShareUrls,
+  formatShareSnippet,
+  extractHashtags,
+  type FormatShareSnippetOptions,
+  type BuildShareGatewayOptions,
+  type BuildSocialShareUrlsOptions,
+} from '../../utils/socialShare';

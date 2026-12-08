@@ -55,6 +55,15 @@ export * from './hooks/useIntersectionObserver';
 // Utils
 export * from './utils/cn';
 export * from './utils/media';
+export {
+  buildShareGatewayUrl,
+  buildSocialShareUrls,
+  formatShareSnippet,
+  extractHashtags,
+  type FormatShareSnippetOptions,
+  type BuildShareGatewayOptions,
+  type BuildSocialShareUrlsOptions,
+} from './utils/socialShare';
 export * from './utils/socialShare';
 export * from './utils/blogPdfExport';
 
