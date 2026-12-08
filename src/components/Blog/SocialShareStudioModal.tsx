@@ -41,6 +41,7 @@ import {
   formatShareSnippet,
   extractHashtags,
 } from '../../utils/socialShare';
+import { resolveMediaUrl } from '../../utils/media';
 
 export interface SocialShareStudioItem {
   id: string | number;
@@ -79,6 +80,7 @@ export interface SocialShareStudioModalProps {
   brandLogo?: React.ReactNode;
   onSaveSeoMeta?: (savedMeta: any) => Promise<void> | void;
   readOnly?: boolean;
+  resolveMediaUrl?: (path?: string | null, customBaseUrl?: string) => string;
 }
 
 export const SocialShareStudioModal: React.FC<SocialShareStudioModalProps> = ({
@@ -93,6 +95,7 @@ export const SocialShareStudioModal: React.FC<SocialShareStudioModalProps> = ({
   brandLogo,
   onSaveSeoMeta,
   readOnly = false,
+  resolveMediaUrl: customResolveMediaUrl,
 }) => {
   const [activeTab, setActiveTab] = useState<string>('preview');
   const [previewChannel, setPreviewChannel] = useState<'whatsapp' | 'facebook' | 'twitter' | 'google'>('whatsapp');
@@ -192,7 +195,9 @@ export const SocialShareStudioModal: React.FC<SocialShareStudioModalProps> = ({
 
   if (!item) return null;
 
-  const displayImage = ogImageUrl.trim() || dynamicCardUrl;
+  const mediaResolver = customResolveMediaUrl || resolveMediaUrl;
+  const rawDisplayImage = ogImageUrl.trim() || dynamicCardUrl;
+  const displayImage = mediaResolver(rawDisplayImage, resolvedApiOrigin);
   const displayTitle = metaTitle.trim() || item.name || item.title || 'Beyond Platform';
   const displayDesc =
     metaDescription.trim() ||

@@ -1691,6 +1691,7 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
         tenantName={brandName || tenantName || 'Beyond'}
         apiBaseUrl={apiBaseUrl}
         readOnly={true}
+        resolveMediaUrl={resolveMedia}
       />
     </div>
   );

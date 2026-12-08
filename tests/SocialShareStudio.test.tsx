@@ -196,4 +196,28 @@ describe('SocialShareStudioModal', () => {
     expect(screen.getByText('Telegram')).toBeInTheDocument();
     expect(screen.getByText('Email')).toBeInTheDocument();
   });
+
+  it('resolves relative /uploads/ cover photo paths to full API URL for preview cards', async () => {
+    const uploadedItem = {
+      ...mockItem,
+      coverImage: '/uploads/blog/summer-retreat-cover.jpg',
+      imageUrl: undefined,
+      seoMeta: undefined,
+    };
+
+    render(
+      <SocialShareStudioModal
+        {...defaultProps}
+        item={uploadedItem}
+        apiBaseUrl="https://api.zenora.ke"
+      />
+    );
+
+    // Find the preview card image
+    const previewImages = screen.getAllByRole('img');
+    const hasResolvedImage = previewImages.some(img =>
+      img.getAttribute('src')?.startsWith('https://api.zenora.ke/uploads/blog/summer-retreat-cover.jpg')
+    );
+    expect(hasResolvedImage).toBe(true);
+  });
 });
