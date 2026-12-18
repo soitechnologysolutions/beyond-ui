@@ -3,6 +3,7 @@ import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { CodeHighlight } from '../CodeHighlight/CodeHighlight';
 import { MermaidDiagram, preloadMermaidDiagrams } from '../Diagram/MermaidDiagram';
+import { BlogEmbedPlayer } from './BlogEmbedPlayer';
 import {
   Calendar,
   Clock,
@@ -222,6 +223,44 @@ function parseAlertBlockquote(children: React.ReactNode) {
     config: ALERT_CONFIG[alertType] || ALERT_CONFIG.NOTE,
     content: remainingChildren,
   };
+}
+
+/**
+ * Preprocesses blog markdown to ensure raw HTML iframes and standalone video URLs
+ * are preserved and rendered as responsive Beyond UI video embeds instead of being stripped.
+ */
+export function preprocessBlogMarkdown(content: string): string {
+  if (!content || typeof content !== 'string') return '';
+
+  // Split content by fenced code blocks (```...```) and inline code (`...`) to preserve code samples
+  const codeBlockRegex = /(```[\s\S]*?```|`[^`\n]+`)/g;
+  const parts = content.split(codeBlockRegex);
+
+  const processedParts = parts.map((part) => {
+    // If this part is a code block or inline code, leave it untouched
+    if (part.startsWith('`')) {
+      return part;
+    }
+
+    let text = part;
+
+    // 1. Wrap raw <iframe> snippets into ```embed ... ```
+    text = text.replace(/<iframe\b[^>]*>(?:<\/iframe>)?/gi, (match) => {
+      return `\n\n\`\`\`embed\n${match.trim()}\n\`\`\`\n\n`;
+    });
+
+    // 2. Wrap standalone video lines (YouTube, Vimeo, Loom, .mp4, .webm) into ```embed ... ```
+    text = text.replace(
+      /(?:^|\n)\s*(https?:\/\/(?:www\.)?(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/|vimeo\.com\/|player\.vimeo\.com\/video\/|loom\.com\/(?:share|embed)\/)[^\s\)]+)\s*(?:\n|$)/gi,
+      (_m, url) => {
+        return `\n\n\`\`\`embed\n${url.trim()}\n\`\`\`\n\n`;
+      }
+    );
+
+    return text;
+  });
+
+  return processedParts.join('');
 }
 
 export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
@@ -482,6 +521,11 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
 
   const [previewPdfAttachment, setPreviewPdfAttachment] = useState<BlogAttachment | null>(null);
 
+  const preprocessedContent = useMemo(
+    () => preprocessBlogMarkdown(post.content),
+    [post.content]
+  );
+
   // Memoized markdown components to prevent re-instantiation and layout thrashing on scroll events
   const markdownComponents = useMemo(
     () => ({
@@ -703,6 +747,22 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
             }
           }
           return <MermaidDiagram key={finalChart} chart={finalChart} />;
+        }
+
+        const isEmbed =
+          ['embed', 'video', 'youtube', 'vimeo', 'loom'].includes(lang) ||
+          /^<iframe\b[^>]*>/i.test(rawCode.trim()) ||
+          /^(?:https?:\/\/)?(?:www\.)?(?:youtube\.com|youtu\.be|vimeo\.com|player\.vimeo\.com|loom\.com)\//i.test(rawCode.trim()) ||
+          /\.(?:mp4|webm|mov|ogg)(\?.*)?$/i.test(rawCode.trim());
+
+        if (isEmbed) {
+          return (
+            <BlogEmbedPlayer
+              input={rawCode.trim()}
+              title={metaExtra || undefined}
+              resolveMediaUrl={resolveMedia}
+            />
+          );
         }
 
         const isInline = inline || (!classMatch && !String(children).includes('\n'));
@@ -1003,7 +1063,7 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
                 remarkPlugins={[remarkGfm]}
                 components={markdownComponents}
               >
-                {post.content}
+                {preprocessedContent}
               </ReactMarkdown>
             </div>
 
@@ -1028,7 +1088,16 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
                       .replace('.', '')
                       .toUpperCase();
 
-                    if (cat === 'video') {
+                    if (cat === 'video' || att.embedType) {
+                      const isExternalEmbed = Boolean(
+                        (att.embedType && att.embedType !== 'upload') ||
+                          att.embedHtml ||
+                          (att.url &&
+                            /youtube\.com|youtu\.be|vimeo\.com|player\.vimeo\.com|loom\.com/i.test(
+                              att.url
+                            ))
+                      );
+
                       return (
                         <div
                           key={att.id || att.url}
@@ -1039,13 +1108,25 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
                               <Video className="h-4 w-4 text-primary-500 shrink-0" />
                               {att.originalName}
                             </span>
-                            <Badge variant="default">{extBadge}</Badge>
+                            <Badge variant="default">
+                              {att.embedType ? att.embedType.toUpperCase() : extBadge}
+                            </Badge>
                           </div>
-                          <video
-                            controls
-                            src={resolveMedia(att.url)}
-                            className="w-full max-h-96 rounded-xl bg-black"
-                          />
+                          {isExternalEmbed ? (
+                            <BlogEmbedPlayer
+                              input={att.embedHtml || att.embedUrl || att.url}
+                              title={att.originalName}
+                              resolveMediaUrl={resolveMedia}
+                            />
+                          ) : (
+                            <video
+                              controls
+                              playsInline
+                              preload="metadata"
+                              src={resolveMedia(att.url)}
+                              className="w-full max-h-96 rounded-xl bg-black"
+                            />
+                          )}
                         </div>
                       );
                     }

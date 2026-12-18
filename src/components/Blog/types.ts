@@ -8,6 +8,13 @@ export interface BlogAttachment {
   category?: 'image' | 'video' | 'audio' | 'pdf' | 'document' | 'archive';
   size?: number;
   uploadedAt?: string;
+  embedType?: 'youtube' | 'vimeo' | 'loom' | 'video' | 'iframe' | 'audio' | 'upload' | string;
+  embedUrl?: string;
+  embedHtml?: string;
+  status?: string;
+  isChunked?: boolean;
+  uploadId?: string;
+  metadata?: any;
 }
 
 export interface BlogPost {

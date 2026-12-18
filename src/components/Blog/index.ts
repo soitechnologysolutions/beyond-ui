@@ -1,4 +1,5 @@
 export * from './types';
+export * from './BlogEmbedPlayer';
 export * from './SingleBlogView';
 export * from './AllBlogsView';
 export * from './BlogSidebar';
