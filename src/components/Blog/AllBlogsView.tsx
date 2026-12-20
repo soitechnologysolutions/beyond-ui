@@ -195,6 +195,11 @@ export const AllBlogsView: React.FC<AllBlogsViewProps> = ({
               src={resolveMedia(coverImg)}
               alt={post.title}
               resolveUrl={false}
+              loading="eager"
+              fetchPriority="high"
+              decoding="async"
+              showShimmer={true}
+              enableRetry={true}
               className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
             />
             <div className="absolute top-4 left-4 right-4 flex flex-wrap items-center justify-between gap-1.5">
@@ -302,6 +307,11 @@ export const AllBlogsView: React.FC<AllBlogsViewProps> = ({
             src={resolveMedia(coverImg)}
             alt={post.title}
             resolveUrl={false}
+            loading="lazy"
+            fetchPriority="auto"
+            decoding="async"
+            showShimmer={true}
+            enableRetry={true}
             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
           />
           <div className="absolute top-3 left-3 right-3 flex flex-wrap items-center justify-between gap-1.5">

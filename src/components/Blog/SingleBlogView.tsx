@@ -1017,6 +1017,11 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
                     src={resolveMedia(post.coverImage || post.seoMeta?.ogImage)}
                     alt={post.title}
                     resolveUrl={false}
+                    loading="eager"
+                    fetchPriority="high"
+                    decoding="async"
+                    showShimmer={true}
+                    enableRetry={true}
                     className="w-full h-full object-cover"
                   />
                 </div>
@@ -1724,6 +1729,11 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
                       )}
                       alt={relatedPost.title}
                       resolveUrl={false}
+                      loading="lazy"
+                      fetchPriority="auto"
+                      decoding="async"
+                      showShimmer={true}
+                      enableRetry={true}
                       className="w-full h-full object-cover hover:scale-105 transition-transform duration-300"
                     />
                   </div>

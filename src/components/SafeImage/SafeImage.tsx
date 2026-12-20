@@ -1,7 +1,12 @@
-import React, { useState, useEffect, useMemo, forwardRef } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef, forwardRef } from 'react';
 import { cn } from '../../utils/cn';
-import { ImageIcon } from 'lucide-react';
+import { ImageIcon, RotateCw, Loader2 } from 'lucide-react';
 import { safeMediaUrl, resolveMediaUrl as defaultResolveMediaUrl } from '../../utils/media';
+
+/**
+ * Global in-memory cache of successfully loaded image URLs across beyond-ui.
+ */
+const beyondLoadedImageCache = new Set<string>();
 
 export interface SafeImageProps extends Omit<React.ImgHTMLAttributes<HTMLImageElement>, 'src'> {
   /**
@@ -42,6 +47,25 @@ export interface SafeImageProps extends Omit<React.ImgHTMLAttributes<HTMLImageEl
    * Optional backend API or CDN base URL for resolving relative media paths.
    */
   apiBaseUrl?: string;
+  /**
+   * Browser fetch priority hint ('high' | 'low' | 'auto').
+   */
+  fetchPriority?: 'high' | 'low' | 'auto';
+  /**
+   * Whether to show an animated skeleton shimmer while downloading over the network.
+   * Defaults to true when aspectRatio or wrapperClassName is present.
+   */
+  showShimmer?: boolean;
+  /**
+   * Whether to provide an inline interactive retry button if image loading fails.
+   * Defaults to true.
+   */
+  enableRetry?: boolean;
+  /**
+   * Maximum automatic retry attempts before displaying the error state.
+   * Defaults to 2.
+   */
+  maxRetries?: number;
 }
 
 /**
@@ -49,9 +73,11 @@ export interface SafeImageProps extends Omit<React.ImgHTMLAttributes<HTMLImageEl
  *
  * Implements modern SaaS best practices:
  * 1. Never passes an empty string ("") to <img src>, avoiding browser document re-fetching.
- * 2. Gracefully catches runtime image loading errors without infinite error loops.
- * 3. Automatically resolves relative media paths (/uploads/...) to full backend/CDN URLs.
- * 4. Integrates with Beyond UI semantic tokens and full dark mode support.
+ * 2. Gracefully catches runtime image loading errors with automatic exponential backoff retry.
+ * 3. Auto-recovers on window 'online' reconnection event.
+ * 4. Provides an inline retry button so users don't need to reload the entire webpage.
+ * 5. Automatically resolves relative media paths (/uploads/...) to full backend/CDN URLs.
+ * 6. Integrates with Beyond UI semantic tokens and full dark mode support.
  */
 export const SafeImage = forwardRef<HTMLImageElement, SafeImageProps>(function SafeImage(
   {
@@ -66,61 +92,179 @@ export const SafeImage = forwardRef<HTMLImageElement, SafeImageProps>(function S
     onError,
     onLoad,
     loading = 'lazy',
+    fetchPriority = 'auto',
+    showShimmer,
+    enableRetry = true,
+    maxRetries = 2,
     resolveMediaUrl: customResolveMediaUrl,
     apiBaseUrl,
+    decoding = 'async',
     ...rest
   },
   ref
 ) {
-  const resolveTarget = (path?: string | null): string | null => {
-    if (!path || typeof path !== 'string') return null;
-    const trimmed = path.trim();
-    if (!trimmed) return null;
-    if (!resolveUrl) return trimmed;
-    if (customResolveMediaUrl) {
-      const customRes = customResolveMediaUrl(trimmed);
-      return customRes && customRes.trim().length > 0 ? customRes : null;
-    }
-    return safeMediaUrl(trimmed, null, apiBaseUrl);
-  };
+  const resolveTarget = useCallback(
+    (path?: string | null): string | null => {
+      if (!path || typeof path !== 'string') return null;
+      const trimmed = path.trim();
+      if (!trimmed) return null;
+      if (!resolveUrl) return trimmed;
+      if (customResolveMediaUrl) {
+        const customRes = customResolveMediaUrl(trimmed);
+        return customRes && customRes.trim().length > 0 ? customRes : null;
+      }
+      return safeMediaUrl(trimmed, null, apiBaseUrl);
+    },
+    [resolveUrl, customResolveMediaUrl, apiBaseUrl]
+  );
 
   // Resolve primary target URL
-  const primaryUrl = useMemo(() => resolveTarget(src), [src, resolveUrl, customResolveMediaUrl, apiBaseUrl]);
+  const primaryUrl = useMemo(() => resolveTarget(src), [resolveTarget, src]);
 
   // Resolve secondary fallback URL
-  const resolvedFallbackSrc = useMemo(() => resolveTarget(fallbackSrc), [fallbackSrc, resolveUrl, customResolveMediaUrl, apiBaseUrl]);
+  const resolvedFallbackSrc = useMemo(() => resolveTarget(fallbackSrc), [resolveTarget, fallbackSrc]);
+
+  const isInitiallyCached = Boolean(primaryUrl && beyondLoadedImageCache.has(primaryUrl));
 
   const [currentSrc, setCurrentSrc] = useState<string | null>(primaryUrl);
   const [hasError, setHasError] = useState(false);
   const [triedFallbackSrc, setTriedFallbackSrc] = useState(false);
-  const [isLoaded, setIsLoaded] = useState(false);
+  const [isLoaded, setIsLoaded] = useState(isInitiallyCached);
+  const [isLoading, setIsLoading] = useState(Boolean(primaryUrl && !isInitiallyCached));
+  const [isRetrying, setIsRetrying] = useState(false);
+  const [retryCount, setRetryCount] = useState(0);
+
+  const retryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const isMountedRef = useRef<boolean>(true);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+      if (retryTimerRef.current) {
+        clearTimeout(retryTimerRef.current);
+      }
+    };
+  }, []);
 
   // Synchronize state when input src changes
   useEffect(() => {
+    if (retryTimerRef.current) {
+      clearTimeout(retryTimerRef.current);
+    }
+    const cached = Boolean(primaryUrl && beyondLoadedImageCache.has(primaryUrl));
     setCurrentSrc(primaryUrl);
     setHasError(false);
     setTriedFallbackSrc(false);
-    setIsLoaded(false);
+    setIsLoaded(cached);
+    setIsLoading(Boolean(primaryUrl && !cached));
+    setIsRetrying(false);
+    setRetryCount(0);
   }, [primaryUrl]);
 
+  const buildRetryUrl = useCallback((baseUrl: string, attempt: number): string => {
+    try {
+      const url = new URL(baseUrl, typeof window !== 'undefined' ? window.location.href : 'http://localhost');
+      url.searchParams.set('_rt', `${Date.now()}_${attempt}`);
+      return url.toString();
+    } catch {
+      const separator = baseUrl.includes('?') ? '&' : '?';
+      return `${baseUrl}${separator}_rt=${Date.now()}_${attempt}`;
+    }
+  }, []);
+
+  const manualRetry = useCallback(() => {
+    if (retryTimerRef.current) {
+      clearTimeout(retryTimerRef.current);
+    }
+    if (!primaryUrl) return;
+
+    setHasError(false);
+    setIsRetrying(true);
+    setIsLoading(true);
+    setIsLoaded(false);
+    setRetryCount(0);
+    setTriedFallbackSrc(false);
+    setCurrentSrc(buildRetryUrl(primaryUrl, 0));
+  }, [primaryUrl, buildRetryUrl]);
+
+  // Window 'online' recovery
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const handleOnline = () => {
+      if (hasError && primaryUrl) {
+        manualRetry();
+      }
+    };
+    window.addEventListener('online', handleOnline);
+    return () => window.removeEventListener('online', handleOnline);
+  }, [hasError, primaryUrl, manualRetry]);
+
   const handleImageError = (e: React.SyntheticEvent<HTMLImageElement, Event>) => {
+    if (!isMountedRef.current) return;
+
+    // 1. Try secondary fallback URL if provided and untried
     if (resolvedFallbackSrc && !triedFallbackSrc && resolvedFallbackSrc !== currentSrc) {
       setTriedFallbackSrc(true);
       setCurrentSrc(resolvedFallbackSrc);
-    } else {
-      setHasError(true);
+      return;
     }
+
+    // 2. If fallbackSrc was tried and also failed, stop and display fallback
+    if (triedFallbackSrc) {
+      setHasError(true);
+      setIsLoading(false);
+      setIsRetrying(false);
+      onError?.(e);
+      return;
+    }
+
+    // 3. Automatic exponential backoff retry for primaryUrl
+    if (primaryUrl && retryCount < maxRetries) {
+      const nextAttempt = retryCount + 1;
+      setRetryCount(nextAttempt);
+      setIsRetrying(true);
+      setIsLoading(true);
+
+      const delay = Math.min(1200 * Math.pow(1.5, nextAttempt - 1), 5000);
+
+      if (retryTimerRef.current) {
+        clearTimeout(retryTimerRef.current);
+      }
+
+      retryTimerRef.current = setTimeout(() => {
+        if (!isMountedRef.current) return;
+        setCurrentSrc(buildRetryUrl(primaryUrl, nextAttempt));
+      }, delay);
+
+      return;
+    }
+
+    // 4. All attempts failed
+    setHasError(true);
+    setIsLoading(false);
+    setIsRetrying(false);
     onError?.(e);
   };
 
   const handleImageLoad = (e: React.SyntheticEvent<HTMLImageElement, Event>) => {
+    if (!isMountedRef.current) return;
+    if (primaryUrl) {
+      beyondLoadedImageCache.add(primaryUrl);
+    }
     setIsLoaded(true);
+    setIsLoading(false);
+    setIsRetrying(false);
     setHasError(false);
     onLoad?.(e);
   };
 
+  const shouldRenderShimmer =
+    (showShimmer !== undefined ? showShimmer : Boolean(aspectRatio || wrapperClassName)) &&
+    (!isLoaded || isRetrying);
+
   // If there's an error or no valid URL, render fallback
-  if (hasError || !currentSrc) {
+  if ((hasError && !isRetrying) || !currentSrc) {
     if (fallback !== undefined) {
       return <>{fallback}</>;
     }
@@ -147,6 +291,20 @@ export const SafeImage = forwardRef<HTMLImageElement, SafeImageProps>(function S
             Image unavailable
           </span>
         )}
+        {hasError && enableRetry && primaryUrl && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              manualRetry();
+            }}
+            className="mt-2 inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-semibold bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 text-primary-600 dark:text-primary-400 hover:bg-gray-50 dark:hover:bg-gray-800 shadow-2xs transition-colors cursor-pointer"
+            title="Retry image loading"
+          >
+            <RotateCw className="w-3 h-3" />
+            Retry
+          </button>
+        )}
       </div>
     );
   }
@@ -157,19 +315,20 @@ export const SafeImage = forwardRef<HTMLImageElement, SafeImageProps>(function S
       src={currentSrc}
       alt={alt}
       loading={loading}
+      decoding={decoding}
+      fetchPriority={fetchPriority}
       onLoad={handleImageLoad}
       onError={handleImageError}
       className={cn(
         'transition-opacity duration-300',
-        !isLoaded && 'opacity-0',
-        isLoaded && 'opacity-100',
+        !isLoaded ? 'opacity-0 pointer-events-none' : 'opacity-100',
         className
       )}
       {...rest}
     />
   );
 
-  if (aspectRatio || wrapperClassName) {
+  if (aspectRatio || wrapperClassName || shouldRenderShimmer) {
     return (
       <div
         className={cn(
@@ -178,6 +337,24 @@ export const SafeImage = forwardRef<HTMLImageElement, SafeImageProps>(function S
           wrapperClassName
         )}
       >
+        {shouldRenderShimmer && (
+          <div
+            className={cn(
+              'absolute inset-0 z-10 flex items-center justify-center select-none',
+              'bg-gray-200/70 dark:bg-gray-800/80 animate-pulse',
+              'before:absolute before:inset-0 before:-translate-x-full before:animate-[shimmer_2s_infinite]',
+              'before:bg-linear-to-r before:from-transparent before:via-white/20 dark:before:via-white/5 before:to-transparent'
+            )}
+            aria-hidden="true"
+          >
+            {isRetrying && (
+              <div className="flex items-center gap-1.5 px-2 py-1 rounded bg-black/40 text-white text-[10px] font-medium">
+                <Loader2 className="w-3 h-3 animate-spin text-primary-300" />
+                Retrying...
+              </div>
+            )}
+          </div>
+        )}
         {imageElement}
       </div>
     );
