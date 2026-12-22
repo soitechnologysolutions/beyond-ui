@@ -52,6 +52,9 @@ export {
 
 
 
+// Desktop Primitives
+export * from './components/Desktop';
+
 // Hooks
 export * from './hooks/useDarkMode';
 export * from './hooks/useDebounce';
@@ -59,6 +62,7 @@ export * from './hooks/useLocalStorage';
 export * from './hooks/useToggle';
 export * from './hooks/useBreakpoint';
 export * from './hooks/useIntersectionObserver';
+export * from './hooks/useWindowDragAndResize';
 
 // Utils
 export * from './utils/cn';
