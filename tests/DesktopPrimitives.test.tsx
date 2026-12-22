@@ -9,6 +9,7 @@ import {
   Dock,
   Taskbar,
   DesktopCanvas,
+  MicroAppContainer,
   BaseWindowDescriptor,
 } from '../src/components/Desktop';
 
@@ -184,5 +185,25 @@ describe('Beyond UI Desktop Primitives', () => {
     );
 
     expect(screen.getByTestId('canvas-child')).toBeInTheDocument();
+  });
+
+  test('renders MicroAppContainer with sandboxed iframe and handles load', () => {
+    const handleLoad = jest.fn();
+
+    render(
+      <MicroAppContainer
+        url="https://partner-app.zenora.ai"
+        title="Partner ERP Extension"
+        onLoad={handleLoad}
+      />
+    );
+
+    const iframe = screen.getByTitle('Partner ERP Extension');
+    expect(iframe).toBeInTheDocument();
+    expect(iframe).toHaveAttribute('src', 'https://partner-app.zenora.ai');
+    expect(iframe).toHaveAttribute('sandbox');
+
+    fireEvent.load(iframe);
+    expect(handleLoad).toHaveBeenCalledTimes(1);
   });
 });

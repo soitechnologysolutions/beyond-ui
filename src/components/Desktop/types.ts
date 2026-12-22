@@ -149,3 +149,42 @@ export interface DesktopPreferencesDefinition {
   autoRestoreSession: boolean;
   soundEffects: boolean;
 }
+
+export interface MicroAppManifest {
+  id: string;
+  name: string;
+  version: string;
+  description?: string;
+  category?: string;
+  entrypoint: string;
+  executionMode: 'in-process' | 'sandboxed-iframe';
+  permissions?: string[];
+  defaultBounds?: { width: number; height: number };
+  minBounds?: { width: number; height: number };
+  icon?: string | React.ReactNode;
+}
+
+export interface WorkspaceSnapshotDefinition {
+  id: string;
+  name: string;
+  description?: string;
+  createdAt: number;
+  updatedAt: number;
+  windows: Array<{
+    appId: string;
+    title: string;
+    bounds: WindowBounds;
+    displayMode: WindowDisplayMode;
+    zIndex: number;
+  }>;
+}
+
+export interface MicroAppRpcMessage<T = any> {
+  id: string;
+  type: 'request' | 'response' | 'event';
+  action: string;
+  payload?: T;
+  error?: string;
+  sourceAppId?: string;
+}
+

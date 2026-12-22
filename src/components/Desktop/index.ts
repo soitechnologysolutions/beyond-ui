@@ -6,3 +6,4 @@ export * from './DesktopCanvas';
 export * from './DesktopIcon';
 export * from './Dock';
 export * from './Taskbar';
+export * from './MicroAppContainer';
