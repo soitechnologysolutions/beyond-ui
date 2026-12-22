@@ -13,3 +13,5 @@ export * from './BrowserFrame';
 export * from './FileManagerView';
 export * from './SystemMonitorView';
 export * from './NotificationCenterDrawer';
+export * from './CommandPaletteModal';
+export * from './LockScreenOverlay';

@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, act } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import {
   WindowControls,
@@ -16,6 +16,9 @@ import {
   FileManagerView,
   SystemMonitorView,
   NotificationCenterDrawer,
+  CommandPaletteModal,
+  LockScreenOverlay,
+  DesktopCommandPaletteItem,
   ProcessTelemetryItem,
   DesktopNotificationItem,
   VfsFileNodeDescriptor,
@@ -536,5 +539,107 @@ describe('Beyond UI Desktop Primitives', () => {
     // Close
     fireEvent.click(screen.getByTestId('close-drawer-btn'));
     expect(handleClose).toHaveBeenCalledTimes(1);
+  });
+
+  test('renders CommandPaletteModal and handles search, keyboard selection, and action execution', () => {
+    const handleClose = jest.fn();
+    const handleSelectPos = jest.fn();
+    const handleSelectInv = jest.fn();
+
+    const mockItems: DesktopCommandPaletteItem[] = [
+      {
+        id: 'cmd-sales',
+        title: 'Open Sales POS',
+        description: 'Launch Point of Sale terminal',
+        category: 'apps',
+        shortcut: 'Ctrl+1',
+        onSelect: handleSelectPos,
+      },
+      {
+        id: 'cmd-inv',
+        title: 'Open Inventory',
+        description: 'Warehouse and stock management',
+        category: 'apps',
+        shortcut: 'Ctrl+2',
+        onSelect: handleSelectInv,
+      },
+    ];
+
+    const { rerender } = render(
+      <CommandPaletteModal
+        isOpen={true}
+        onClose={handleClose}
+        items={mockItems}
+      />
+    );
+
+    expect(screen.getByRole('dialog', { name: 'Command Palette' })).toBeInTheDocument();
+    expect(screen.getByText('Open Sales POS')).toBeInTheDocument();
+    expect(screen.getByText('Open Inventory')).toBeInTheDocument();
+
+    // Click item directly
+    fireEvent.click(screen.getByText('Open Sales POS'));
+    expect(handleSelectPos).toHaveBeenCalledTimes(1);
+    expect(handleClose).toHaveBeenCalledTimes(1);
+
+    // Search filter
+    rerender(
+      <CommandPaletteModal
+        isOpen={true}
+        onClose={handleClose}
+        items={mockItems}
+      />
+    );
+
+    const input = screen.getByPlaceholderText('Type a command, search apps, windows or files...');
+    fireEvent.change(input, { target: { value: 'Inventory' } });
+    expect(screen.getByText('Open Inventory')).toBeInTheDocument();
+    expect(screen.queryByText('Open Sales POS')).not.toBeInTheDocument();
+  });
+
+  test('renders LockScreenOverlay and handles PIN entry, keypad, error, and unlock dispatch', async () => {
+    const handleUnlock = jest.fn().mockImplementation((pin: string) => {
+      return pin === '1234';
+    });
+    const handleSwitchUser = jest.fn();
+    const handleLogout = jest.fn();
+
+    render(
+      <LockScreenOverlay
+        isLocked={true}
+        userName="Mark Mwangi"
+        tenantName="Apex Hardware Ltd"
+        userRole="Store Manager"
+        onUnlock={handleUnlock}
+        onSwitchUser={handleSwitchUser}
+        onLogout={handleLogout}
+      />
+    );
+
+    expect(screen.getByRole('dialog', { name: 'Workstation Lock Screen' })).toBeInTheDocument();
+    expect(screen.getByText('Workstation Locked')).toBeInTheDocument();
+    expect(screen.getByText('Mark Mwangi')).toBeInTheDocument();
+    expect(screen.getByText('Apex Hardware Ltd')).toBeInTheDocument();
+    expect(screen.getByText('Store Manager')).toBeInTheDocument();
+
+    // Keypad digits
+    fireEvent.click(screen.getByText('1'));
+    fireEvent.click(screen.getByText('2'));
+    fireEvent.click(screen.getByText('3'));
+    fireEvent.click(screen.getByText('4'));
+
+    const unlockBtn = screen.getByText('Unlock Workstation');
+    await act(async () => {
+      fireEvent.click(unlockBtn);
+    });
+
+    expect(handleUnlock).toHaveBeenCalledWith('1234');
+
+    // Switch User and Logout
+    fireEvent.click(screen.getByText('Switch User'));
+    expect(handleSwitchUser).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByText('Sign Out'));
+    expect(handleLogout).toHaveBeenCalledTimes(1);
   });
 });

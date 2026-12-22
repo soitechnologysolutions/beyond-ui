@@ -188,3 +188,24 @@ export interface MicroAppRpcMessage<T = any> {
   sourceAppId?: string;
 }
 
+export interface CommandPaletteModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  items: DesktopCommandPaletteItem[];
+  searchPlaceholder?: string;
+  className?: string;
+}
+
+export interface LockScreenOverlayProps {
+  isLocked: boolean;
+  userName: string;
+  userAvatar?: string;
+  tenantName?: string;
+  userRole?: string;
+  onUnlock: (pinOrPassword: string) => boolean | Promise<boolean>;
+  onSwitchUser?: () => void;
+  onLogout?: () => void;
+  className?: string;
+}
+
+

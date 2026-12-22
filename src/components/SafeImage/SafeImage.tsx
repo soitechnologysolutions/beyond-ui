@@ -6,14 +6,22 @@ import { safeMediaUrl, resolveMediaUrl as defaultResolveMediaUrl } from '../../u
 /**
  * Global in-memory cache of successfully loaded image URLs across beyond-ui & host apps.
  */
+const ssrFallbackImageCache = new Set<string>();
+
 const getBeyondLoadedImageCache = (): Set<string> => {
-  if (typeof window === 'undefined') {
-    return new Set<string>();
+  const root =
+    typeof window !== 'undefined'
+      ? window
+      : typeof globalThis !== 'undefined'
+      ? globalThis
+      : null;
+
+  if (!root) return ssrFallbackImageCache;
+
+  if (!(root as any).__zenoraLoadedImageCache) {
+    (root as any).__zenoraLoadedImageCache = new Set<string>();
   }
-  if (!(window as any).__zenoraLoadedImageCache) {
-    (window as any).__zenoraLoadedImageCache = new Set<string>();
-  }
-  return (window as any).__zenoraLoadedImageCache;
+  return (root as any).__zenoraLoadedImageCache;
 };
 
 export interface SafeImageProps extends Omit<React.ImgHTMLAttributes<HTMLImageElement>, 'src'> {
@@ -375,6 +383,7 @@ export const SafeImage = forwardRef<HTMLImageElement, SafeImageProps>(function S
 
   const isEffectivelyLoaded =
     isLoaded ||
+    isInitiallyCached ||
     Boolean(internalImgRef.current && internalImgRef.current.complete && internalImgRef.current.naturalWidth > 0);
 
   const shouldRenderShimmer =
