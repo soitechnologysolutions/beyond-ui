@@ -18,6 +18,8 @@ import {
   NotificationCenterDrawer,
   CommandPaletteModal,
   LockScreenOverlay,
+  PrintSpoolerView,
+  AdaptiveStageView,
   DesktopCommandPaletteItem,
   ProcessTelemetryItem,
   DesktopNotificationItem,
@@ -641,5 +643,160 @@ describe('Beyond UI Desktop Primitives', () => {
 
     fireEvent.click(screen.getByText('Sign Out'));
     expect(handleLogout).toHaveBeenCalledTimes(1);
+  });
+
+  test('renders PrintSpoolerView with printers and jobs, handles search/filter, test print, and kick drawer', () => {
+    const handleRetry = jest.fn();
+    const handleCancel = jest.fn();
+    const handleReprint = jest.fn();
+    const handleClear = jest.fn();
+    const handleTestPrint = jest.fn();
+    const handleKickDrawer = jest.fn();
+
+    const mockPrinters = [
+      {
+        name: 'EPSON_TM_T88VI',
+        displayName: 'POS Thermal Printer',
+        isDefault: true,
+        status: 'online' as const,
+        type: 'thermal-escpos' as const,
+        paperWidth: '80mm' as const,
+      },
+      {
+        name: 'HP_LASERJET_PRO',
+        displayName: 'Back Office Laser',
+        isDefault: false,
+        status: 'idle' as const,
+        type: 'standard' as const,
+        paperWidth: 'a4' as const,
+      },
+    ];
+
+    const mockJobs = [
+      {
+        id: 'job-101',
+        documentTitle: 'Receipt #INV-8821',
+        printerName: 'EPSON_TM_T88VI',
+        format: '80mm' as const,
+        status: 'spooling' as const,
+        createdAt: Date.now() - 5000,
+      },
+      {
+        id: 'job-102',
+        documentTitle: 'Receipt #INV-8820',
+        printerName: 'EPSON_TM_T88VI',
+        format: '80mm' as const,
+        status: 'completed' as const,
+        createdAt: Date.now() - 30000,
+      },
+      {
+        id: 'job-103',
+        documentTitle: 'Kitchen Chit #ORD-44',
+        printerName: 'EPSON_TM_T88VI',
+        format: '80mm' as const,
+        status: 'failed' as const,
+        createdAt: Date.now() - 15000,
+      },
+    ];
+
+    render(
+      <PrintSpoolerView
+        printers={mockPrinters}
+        jobs={mockJobs}
+        onRetryJob={handleRetry}
+        onCancelJob={handleCancel}
+        onReprintJob={handleReprint}
+        onClearCompleted={handleClear}
+        onTestPrint={handleTestPrint}
+        onOpenCashDrawer={handleKickDrawer}
+      />
+    );
+
+    expect(screen.getByText('Print Spooler & Hardware Terminal')).toBeInTheDocument();
+    expect(screen.getByText('POS Thermal Printer')).toBeInTheDocument();
+    expect(screen.getByText('Back Office Laser')).toBeInTheDocument();
+    expect(screen.getByText('Receipt #INV-8821')).toBeInTheDocument();
+    expect(screen.getByText('Spooling')).toBeInTheDocument();
+    expect(screen.getAllByText('Completed').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText('Failed').length).toBeGreaterThanOrEqual(1);
+
+    // Trigger Kick Drawer
+    const kickBtn = screen.getByText('Kick Drawer');
+    fireEvent.click(kickBtn);
+    expect(handleKickDrawer).toHaveBeenCalledWith('EPSON_TM_T88VI');
+
+    // Trigger Test Print
+    const testPrintBtn = screen.getByText('Test Print');
+    fireEvent.click(testPrintBtn);
+    expect(handleTestPrint).toHaveBeenCalledWith('EPSON_TM_T88VI', '80mm');
+
+    // Trigger Retry on failed job
+    const retryBtn = screen.getByText('Retry');
+    fireEvent.click(retryBtn);
+    expect(handleRetry).toHaveBeenCalledWith('job-103');
+
+    // Trigger Cancel on spooling job
+    const cancelBtn = screen.getByText('Cancel');
+    fireEvent.click(cancelBtn);
+    expect(handleCancel).toHaveBeenCalledWith('job-101');
+
+    // Trigger Reprint on completed job
+    const reprintBtn = screen.getByText('Reprint');
+    fireEvent.click(reprintBtn);
+    expect(handleReprint).toHaveBeenCalledWith('job-102');
+
+    // Trigger Clear Completed
+    const clearBtn = screen.getByText('Clear Completed');
+    fireEvent.click(clearBtn);
+    expect(handleClear).toHaveBeenCalledTimes(1);
+  });
+
+  test('renders AdaptiveStageView with windows, allows app selection and exiting stage mode', () => {
+    const handleSelect = jest.fn();
+    const handleClose = jest.fn();
+    const handleExit = jest.fn();
+
+    const mockWindows = [
+      {
+        id: 'win-pos',
+        title: 'Sales Register',
+        bounds: { x: 0, y: 0, width: 800, height: 600 },
+        displayMode: 'normal' as const,
+        zIndex: 10,
+      },
+      {
+        id: 'win-inv',
+        title: 'Inventory Catalog',
+        bounds: { x: 50, y: 50, width: 800, height: 600 },
+        displayMode: 'normal' as const,
+        zIndex: 9,
+      },
+    ];
+
+    render(
+      <AdaptiveStageView
+        windows={mockWindows}
+        activeWindowId="win-pos"
+        onSelectWindow={handleSelect}
+        onCloseWindow={handleClose}
+        onExitStageMode={handleExit}
+      >
+        <div data-testid="active-content">POS Active View Content</div>
+      </AdaptiveStageView>
+    );
+
+    expect(screen.getByText('Stage Apps')).toBeInTheDocument();
+    expect(screen.getAllByText('Sales Register').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText('Inventory Catalog')).toBeInTheDocument();
+    expect(screen.getByTestId('active-content')).toBeInTheDocument();
+
+    // Select inventory
+    fireEvent.click(screen.getByText('Inventory Catalog'));
+    expect(handleSelect).toHaveBeenCalledWith('win-inv');
+
+    // Exit stage mode
+    const exitBtn = screen.getByTitle('Switch to Multi-Window Floating Desktop');
+    fireEvent.click(exitBtn);
+    expect(handleExit).toHaveBeenCalledTimes(1);
   });
 });

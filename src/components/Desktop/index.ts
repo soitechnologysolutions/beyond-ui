@@ -15,3 +15,5 @@ export * from './SystemMonitorView';
 export * from './NotificationCenterDrawer';
 export * from './CommandPaletteModal';
 export * from './LockScreenOverlay';
+export * from './PrintSpoolerView';
+export * from './AdaptiveStageView';

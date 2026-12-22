@@ -208,4 +208,54 @@ export interface LockScreenOverlayProps {
   className?: string;
 }
 
+export type PrintJobStatus = 'spooling' | 'printing' | 'completed' | 'failed' | 'cancelled';
+export type PrintJobFormat = '58mm' | '80mm' | 'a4';
+
+export interface PrintJobItem {
+  id: string;
+  documentTitle: string;
+  printerName: string;
+  format: PrintJobFormat;
+  status: PrintJobStatus;
+  createdAt: number;
+  completedAt?: number;
+  error?: string;
+  copies?: number;
+  pages?: number;
+}
+
+export interface PrinterDevice {
+  name: string;
+  displayName: string;
+  isDefault: boolean;
+  status: 'online' | 'idle' | 'offline';
+  type: 'thermal-escpos' | 'standard' | 'network';
+  paperWidth: PrintJobFormat;
+}
+
+export interface PrintSpoolerViewProps {
+  printers: PrinterDevice[];
+  jobs: PrintJobItem[];
+  defaultPrinter?: string;
+  onRetryJob?: (jobId: string) => void;
+  onCancelJob?: (jobId: string) => void;
+  onReprintJob?: (jobId: string) => void;
+  onDeleteJob?: (jobId: string) => void;
+  onClearCompleted?: () => void;
+  onTestPrint?: (printerName: string, paperWidth: PrintJobFormat) => void;
+  onOpenCashDrawer?: (printerName: string) => void;
+  onRefreshPrinters?: () => void;
+  className?: string;
+}
+
+export interface AdaptiveStageViewProps {
+  windows: BaseWindowDescriptor[];
+  activeWindowId?: string;
+  onSelectWindow: (id: string) => void;
+  onCloseWindow?: (id: string) => void;
+  onExitStageMode?: () => void;
+  children?: React.ReactNode;
+  className?: string;
+}
+
 

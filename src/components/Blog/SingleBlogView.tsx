@@ -4,6 +4,7 @@ import remarkGfm from 'remark-gfm';
 import { CodeHighlight } from '../CodeHighlight/CodeHighlight';
 import { MermaidDiagram, preloadMermaidDiagrams } from '../Diagram/MermaidDiagram';
 import { BlogEmbedPlayer } from './BlogEmbedPlayer';
+import { GraphQLViewer } from './GraphQLViewer';
 import {
   Calendar,
   Clock,
@@ -774,6 +775,27 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
           );
         }
 
+        const isGraphQL =
+          ['graphql', 'gql'].includes(lang) ||
+          /^\s*(?:query|mutation|subscription|fragment|schema|type\s+[A-Za-z_]\w*|input\s+[A-Za-z_]\w*|enum\s+[A-Za-z_]\w*|interface\s+[A-Za-z_]\w*|scalar\s+[A-Za-z_]\w*|union\s+[A-Za-z_]\w*)\b/i.test(
+            rawCode.trim()
+          );
+
+        if (isGraphQL) {
+          const effectiveGqlEndpoint = apiBaseUrl
+            ? `${apiBaseUrl.replace(/\/+$/, '')}/graphql`
+            : '/graphql';
+          return (
+            <GraphQLViewer
+              key={rawCode}
+              code={rawCode}
+              title={metaExtra || undefined}
+              endpoint={effectiveGqlEndpoint}
+              resolveMediaUrl={resolveMedia}
+            />
+          );
+        }
+
         const isInline = inline || (!classMatch && !String(children).includes('\n'));
         if (isInline) {
           return (
@@ -794,7 +816,7 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
             <Button
               variant="ghost"
               size="sm"
-              className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity bg-background/80 hover:bg-muted text-foreground border border-border shadow-xs"
+              className="absolute top-2 right-2 opacity-90 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity bg-background/90 hover:bg-muted text-foreground border border-border shadow-xs"
               onClick={() => {
                 navigator.clipboard.writeText(rawCode);
                 showToast.success('Code copied to clipboard!');
@@ -806,7 +828,7 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
         );
       },
     }),
-    [resolveMedia]
+    [resolveMedia, apiBaseUrl]
   );
 
   const containerMaxWidthClass =

@@ -6,12 +6,18 @@ export interface CodeHighlightProps {
   code: string;
   language?: string;
   className?: string;
+  wrapLongLines?: boolean;
+  showLineNumbers?: boolean;
+  customStyle?: React.CSSProperties;
 }
 
 export const CodeHighlight: React.FC<CodeHighlightProps> = ({
   code,
   language = "javascript",
   className = "",
+  wrapLongLines = true,
+  showLineNumbers = false,
+  customStyle,
 }) => {
   return (
     <SyntaxHighlighter
@@ -24,10 +30,11 @@ export const CodeHighlight: React.FC<CodeHighlightProps> = ({
         background: "var(--color-primary-50, #2d2d2d)",
         color: "var(--color-primary-700, #f8f8f2)",
         overflowX: "auto",
+        ...customStyle,
       }}
       className={className}
-      showLineNumbers={false}
-      wrapLongLines={true}
+      showLineNumbers={showLineNumbers}
+      wrapLongLines={wrapLongLines}
     >
       {code}
     </SyntaxHighlighter>
