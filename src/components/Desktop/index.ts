@@ -8,3 +8,4 @@ export * from './Dock';
 export * from './Taskbar';
 export * from './MicroAppContainer';
 export * from './WorkspaceSnapshotGallery';
+export * from './WorkstationStatusBar';

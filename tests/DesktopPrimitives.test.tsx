@@ -11,6 +11,7 @@ import {
   DesktopCanvas,
   MicroAppContainer,
   WorkspaceSnapshotGallery,
+  WorkstationStatusBar,
   BaseWindowDescriptor,
   WorkspaceSnapshotDefinition,
 } from '../src/components/Desktop';
@@ -250,5 +251,40 @@ describe('Beyond UI Desktop Primitives', () => {
     const deleteBtn = screen.getByText('Delete');
     fireEvent.click(deleteBtn);
     expect(handleDelete).toHaveBeenCalledWith('pos-setup');
+  });
+
+  test('renders WorkstationStatusBar with sync status and handles manual trigger', () => {
+    const handleTriggerSync = jest.fn();
+
+    const { rerender } = render(
+      <WorkstationStatusBar
+        profileName="Front-Desk Workstation"
+        deviceName="POS Terminal 1"
+        syncStatus="synced"
+        lastSyncedAt={new Date('2026-12-22T10:30:00')}
+        onTriggerSync={handleTriggerSync}
+      />
+    );
+
+    expect(screen.getByText('Front-Desk Workstation')).toBeInTheDocument();
+    expect(screen.getByText('(POS Terminal 1)')).toBeInTheDocument();
+    expect(screen.getByText('Cloud Synced')).toBeInTheDocument();
+
+    const syncBtn = screen.getByText('Sync Now');
+    fireEvent.click(syncBtn);
+    expect(handleTriggerSync).toHaveBeenCalledTimes(1);
+
+    // Rerender with offline status and queued mutations
+    rerender(
+      <WorkstationStatusBar
+        profileName="Front-Desk Workstation"
+        deviceName="POS Terminal 1"
+        syncStatus="offline"
+        pendingSyncCount={3}
+        compact
+      />
+    );
+
+    expect(screen.getByText('Offline (3 queued)')).toBeInTheDocument();
   });
 });
