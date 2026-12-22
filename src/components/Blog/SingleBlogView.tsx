@@ -1022,10 +1022,11 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
               {/* Cover Image */}
               {renderCoverImage ? (
                 renderCoverImage(post, resolveMedia)
-              ) : (post.coverImage || post.seoMeta?.ogImage) ? (
+              ) : (post.coverImage || (post as any).coverImageUrl || (post as any).imageUrl || post.seoMeta?.ogImage || (post as any).seoMeta?.ogImageUrl) ? (
                 <div className="aspect-video bg-gray-100 dark:bg-gray-800 rounded-2xl mb-6 sm:mb-8 overflow-hidden shadow-sm border border-gray-200/60 dark:border-gray-800/60">
                   <SafeImage
-                    src={resolveMedia(post.coverImage || post.seoMeta?.ogImage)}
+                    src={resolveMedia(post.coverImage || (post as any).coverImageUrl || (post as any).imageUrl || post.seoMeta?.ogImage || (post as any).seoMeta?.ogImageUrl)}
+                    fallbackSrc="https://images.unsplash.com/photo-1540555700478-4be289fbecef?auto=format&fit=crop&w=1200&q=80"
                     alt={post.title}
                     resolveUrl={false}
                     loading="eager"
@@ -1033,6 +1034,7 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
                     decoding="async"
                     showShimmer={true}
                     enableRetry={true}
+                    aspectRatio="aspect-video"
                     wrapperClassName="w-full h-full"
                     className="w-full h-full object-cover"
                   />

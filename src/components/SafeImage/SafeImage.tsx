@@ -149,26 +149,106 @@ export const SafeImage = forwardRef<HTMLImageElement, SafeImageProps>(function S
   const setImgRefs = useCallback(
     (node: HTMLImageElement | null) => {
       internalImgRef.current = node;
+      if (node && node.complete && node.naturalWidth > 0 && !isLoaded) {
+        if (primaryUrl) {
+          getBeyondLoadedImageCache().add(primaryUrl);
+        }
+        setIsLoaded(true);
+        setIsLoading(false);
+        setHasError(false);
+      }
       if (typeof ref === 'function') {
         ref(node);
       } else if (ref) {
         (ref as React.MutableRefObject<HTMLImageElement | null>).current = node;
       }
     },
-    [ref]
+    [ref, primaryUrl, isLoaded]
   );
 
-  // Instant cache & complete check on mount / src change
+  // 4-layer instant hydration & decode detection for preloaded/cached eager hero assets:
+  // 1. Direct synchronous complete check on mount
+  // 2. Native DOM event listeners attached directly to element
+  // 3. W3C img.decode() promise resolution
+  // 4. Micro-interval polling fallback
   useEffect(() => {
     const img = internalImgRef.current;
-    if (img && img.complete && img.naturalWidth > 0 && !isLoaded) {
+    if (!img || isLoaded) return;
+
+    // Layer 1: Synchronous complete check
+    if (img.complete && img.naturalWidth > 0) {
       if (primaryUrl) {
         getBeyondLoadedImageCache().add(primaryUrl);
       }
       setIsLoaded(true);
       setIsLoading(false);
       setHasError(false);
+      return;
     }
+
+    let isCleanedUp = false;
+
+    // Layer 2: Native DOM event listeners
+    const onNativeLoad = (e: Event) => {
+      if (isCleanedUp) return;
+      handleImageLoad(e as any);
+    };
+
+    const onNativeError = (e: Event) => {
+      if (isCleanedUp) return;
+      handleImageError(e as any);
+    };
+
+    img.addEventListener('load', onNativeLoad, { once: true });
+    img.addEventListener('error', onNativeError, { once: true });
+
+    // Layer 3: Native decode() resolution for preloaded/eager images
+    if (typeof img.decode === 'function') {
+      img
+        .decode()
+        .then(() => {
+          if (!isCleanedUp && img.naturalWidth > 0) {
+            if (primaryUrl) {
+              getBeyondLoadedImageCache().add(primaryUrl);
+            }
+            setIsLoaded(true);
+            setIsLoading(false);
+            setHasError(false);
+          }
+        })
+        .catch(() => {
+          // Catch and ignore decode rejection
+        });
+    }
+
+    // Layer 4: Micro-interval polling fallback
+    const startTime = Date.now();
+    const pollInterval = setInterval(() => {
+      if (isCleanedUp) {
+        clearInterval(pollInterval);
+        return;
+      }
+      if (img.complete) {
+        if (img.naturalWidth > 0) {
+          clearInterval(pollInterval);
+          if (primaryUrl) {
+            getBeyondLoadedImageCache().add(primaryUrl);
+          }
+          setIsLoaded(true);
+          setIsLoading(false);
+          setHasError(false);
+        } else if (Date.now() - startTime > 1500) {
+          clearInterval(pollInterval);
+        }
+      }
+    }, 50);
+
+    return () => {
+      isCleanedUp = true;
+      clearInterval(pollInterval);
+      img.removeEventListener('load', onNativeLoad);
+      img.removeEventListener('error', onNativeError);
+    };
   }, [currentSrc, primaryUrl, isLoaded]);
 
   useEffect(() => {
@@ -293,9 +373,13 @@ export const SafeImage = forwardRef<HTMLImageElement, SafeImageProps>(function S
     onLoad?.(e);
   };
 
+  const isEffectivelyLoaded =
+    isLoaded ||
+    Boolean(internalImgRef.current && internalImgRef.current.complete && internalImgRef.current.naturalWidth > 0);
+
   const shouldRenderShimmer =
     (showShimmer !== undefined ? showShimmer : Boolean(aspectRatio || wrapperClassName)) &&
-    (!isLoaded || isRetrying);
+    (!isEffectivelyLoaded || isRetrying);
 
   // If there's an error or no valid URL, render fallback
   if ((hasError && !isRetrying) || !currentSrc) {
@@ -355,7 +439,7 @@ export const SafeImage = forwardRef<HTMLImageElement, SafeImageProps>(function S
       onError={handleImageError}
       className={cn(
         'transition-opacity duration-300',
-        !isLoaded ? 'opacity-0 pointer-events-none' : 'opacity-100',
+        !isEffectivelyLoaded ? 'opacity-0 pointer-events-none' : 'opacity-100',
         className
       )}
       {...rest}

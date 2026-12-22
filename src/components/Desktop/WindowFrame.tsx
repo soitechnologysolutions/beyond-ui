@@ -78,8 +78,8 @@ export const WindowFrame: React.FC<WindowFrameProps> = ({
 
       if (!direction) {
         // Drag window position
-        const nextX = Math.max(10, Math.min(initialBounds.x + deltaX, window.innerWidth - 100));
-        const nextY = Math.max(10, Math.min(initialBounds.y + deltaY, window.innerHeight - 60));
+        const nextX = Math.max(10, Math.min(initialBounds.x + deltaX, (typeof globalThis.window !== 'undefined' ? globalThis.window.innerWidth : 1024) - 100));
+        const nextY = Math.max(10, Math.min(initialBounds.y + deltaY, (typeof globalThis.window !== 'undefined' ? globalThis.window.innerHeight : 768) - 60));
         onBoundsChange?.({
           ...initialBounds,
           x: nextX,
@@ -130,12 +130,16 @@ export const WindowFrame: React.FC<WindowFrameProps> = ({
       setIsInteracting(false);
     };
 
-    window.addEventListener('pointermove', handlePointerMove);
-    window.addEventListener('pointerup', handlePointerUp);
+    if (typeof globalThis.window !== 'undefined') {
+      globalThis.window.addEventListener('pointermove', handlePointerMove);
+      globalThis.window.addEventListener('pointerup', handlePointerUp);
+    }
 
     return () => {
-      window.removeEventListener('pointermove', handlePointerMove);
-      window.removeEventListener('pointerup', handlePointerUp);
+      if (typeof globalThis.window !== 'undefined') {
+        globalThis.window.removeEventListener('pointermove', handlePointerMove);
+        globalThis.window.removeEventListener('pointerup', handlePointerUp);
+      }
     };
   }, [isInteracting, minBounds, onBoundsChange]);
 

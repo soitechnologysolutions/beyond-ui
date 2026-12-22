@@ -11,3 +11,5 @@ export * from './WorkspaceSnapshotGallery';
 export * from './WorkstationStatusBar';
 export * from './BrowserFrame';
 export * from './FileManagerView';
+export * from './SystemMonitorView';
+export * from './NotificationCenterDrawer';

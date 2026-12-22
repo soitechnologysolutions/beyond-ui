@@ -14,6 +14,10 @@ import {
   WorkstationStatusBar,
   BrowserFrame,
   FileManagerView,
+  SystemMonitorView,
+  NotificationCenterDrawer,
+  ProcessTelemetryItem,
+  DesktopNotificationItem,
   VfsFileNodeDescriptor,
   formatFileSize,
   BaseWindowDescriptor,
@@ -399,5 +403,138 @@ describe('Beyond UI Desktop Primitives', () => {
     fireEvent.change(searchInput, { target: { value: 'Financial' } });
     expect(screen.getByText('Q4_Financial_Report.pdf')).toBeInTheDocument();
     expect(screen.queryByText('workstation.json')).not.toBeInTheDocument();
+  });
+
+  test('renders SystemMonitorView with process telemetry and handles process termination', () => {
+    const handleTerminate = jest.fn();
+    const handleRefresh = jest.fn();
+
+    const mockProcesses: ProcessTelemetryItem[] = [
+      {
+        pid: '1001',
+        appId: 'sales',
+        windowId: 'win-sales',
+        name: 'Sales POS Register',
+        title: 'Main Terminal',
+        status: 'running',
+        cpuPercent: 3.2,
+        memoryMb: 42,
+        uptimeSeconds: 125,
+      },
+      {
+        pid: '1002',
+        appId: 'inventory',
+        windowId: 'win-inv',
+        name: 'Inventory Warehouse',
+        title: 'Stock Counts',
+        status: 'running',
+        cpuPercent: 1.8,
+        memoryMb: 38,
+        uptimeSeconds: 90,
+      },
+    ];
+
+    render(
+      <SystemMonitorView
+        processes={mockProcesses}
+        onTerminateProcess={handleTerminate}
+        onRefresh={handleRefresh}
+      />
+    );
+
+    expect(screen.getByTestId('system-monitor-view')).toBeInTheDocument();
+    expect(screen.getByText('Sales POS Register')).toBeInTheDocument();
+    expect(screen.getByText('Inventory Warehouse')).toBeInTheDocument();
+    expect(screen.getByText('1001')).toBeInTheDocument();
+    expect(screen.getByText('1002')).toBeInTheDocument();
+
+    // Select row and click end task
+    fireEvent.click(screen.getByTestId('process-row-1001'));
+    const endTaskBtn = screen.getByTestId('end-task-btn');
+    expect(endTaskBtn).toBeInTheDocument();
+    fireEvent.click(endTaskBtn);
+    expect(handleTerminate).toHaveBeenCalledWith('1001');
+
+    // Filter processes
+    const filterInput = screen.getByTestId('process-search-input');
+    fireEvent.change(filterInput, { target: { value: 'Warehouse' } });
+    expect(screen.getByText('Inventory Warehouse')).toBeInTheDocument();
+    expect(screen.queryByText('Sales POS Register')).not.toBeInTheDocument();
+
+    // Switch to performance tab
+    fireEvent.click(screen.getByTestId('tab-performance'));
+    expect(screen.getByTestId('performance-metrics-grid')).toBeInTheDocument();
+    expect(screen.getByText('CPU Load')).toBeInTheDocument();
+    expect(screen.getByText('Memory Allocation')).toBeInTheDocument();
+  });
+
+  test('renders NotificationCenterDrawer and handles quick toggles, read, and clear actions', () => {
+    const handleToggleQuick = jest.fn();
+    const handleMarkAsRead = jest.fn();
+    const handleMarkAllRead = jest.fn();
+    const handleClearAll = jest.fn();
+    const handleClose = jest.fn();
+    const handleActionClick = jest.fn();
+
+    const mockNotifications: DesktopNotificationItem[] = [
+      {
+        id: 'notif-1',
+        sourceApp: 'sales',
+        title: 'New POS Order Completed',
+        message: 'Order #10492 for $128.50 processed successfully.',
+        severity: 'success',
+        isRead: false,
+        actionUrl: '/dashboard/sales',
+        createdAt: new Date().toISOString(),
+      },
+      {
+        id: 'notif-2',
+        sourceApp: 'inventory',
+        title: 'Low Stock Alert',
+        message: 'Item SKU-884 is below reorder threshold (2 units remaining).',
+        severity: 'warning',
+        isRead: true,
+        createdAt: new Date().toISOString(),
+      },
+    ];
+
+    render(
+      <NotificationCenterDrawer
+        isOpen={true}
+        notifications={mockNotifications}
+        onToggleQuickSetting={handleToggleQuick}
+        onMarkAsRead={handleMarkAsRead}
+        onMarkAllAsRead={handleMarkAllRead}
+        onClearAll={handleClearAll}
+        onClose={handleClose}
+        onActionClick={handleActionClick}
+      />
+    );
+
+    expect(screen.getByTestId('notification-center-drawer')).toBeInTheDocument();
+    expect(screen.getByText('Notification Center')).toBeInTheDocument();
+    expect(screen.getByTestId('unread-badge')).toHaveTextContent('1');
+    expect(screen.getByText('New POS Order Completed')).toBeInTheDocument();
+    expect(screen.getByText('Low Stock Alert')).toBeInTheDocument();
+
+    // Toggle DND
+    fireEvent.click(screen.getByTestId('toggle-dnd'));
+    expect(handleToggleQuick).toHaveBeenCalledWith('dnd');
+
+    // Action click
+    fireEvent.click(screen.getByTestId('notification-action-notif-1'));
+    expect(handleActionClick).toHaveBeenCalledWith(mockNotifications[0]);
+
+    // Mark all read
+    fireEvent.click(screen.getByTestId('mark-all-read-btn'));
+    expect(handleMarkAllRead).toHaveBeenCalledTimes(1);
+
+    // Clear all
+    fireEvent.click(screen.getByTestId('clear-all-notifications-btn'));
+    expect(handleClearAll).toHaveBeenCalledTimes(1);
+
+    // Close
+    fireEvent.click(screen.getByTestId('close-drawer-btn'));
+    expect(handleClose).toHaveBeenCalledTimes(1);
   });
 });
