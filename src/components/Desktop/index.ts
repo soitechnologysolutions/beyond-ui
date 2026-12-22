@@ -17,3 +17,5 @@ export * from './CommandPaletteModal';
 export * from './LockScreenOverlay';
 export * from './PrintSpoolerView';
 export * from './AdaptiveStageView';
+export * from './DesktopTourModal';
+export * from './KioskLockdownBanner';

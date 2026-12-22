@@ -20,6 +20,8 @@ import {
   LockScreenOverlay,
   PrintSpoolerView,
   AdaptiveStageView,
+  DesktopTourModal,
+  KioskLockdownBanner,
   DesktopCommandPaletteItem,
   ProcessTelemetryItem,
   DesktopNotificationItem,
@@ -799,4 +801,82 @@ describe('Beyond UI Desktop Primitives', () => {
     fireEvent.click(exitBtn);
     expect(handleExit).toHaveBeenCalledTimes(1);
   });
+
+  test('renders DesktopTourModal and handles step navigation, skipping, and completion', () => {
+    const handleClose = jest.fn();
+    const handleComplete = jest.fn();
+
+    const { rerender } = render(
+      <DesktopTourModal
+        isOpen={true}
+        onClose={handleClose}
+        onComplete={handleComplete}
+      />
+    );
+
+    expect(screen.getByRole('dialog', { name: 'Desktop Onboarding Tour' })).toBeInTheDocument();
+    expect(screen.getByText('Welcome to Zenora Workstation')).toBeInTheDocument();
+    expect(screen.getByText('Step 1 of 6')).toBeInTheDocument();
+
+    // Click Next
+    const nextBtn = screen.getByText('Next');
+    fireEvent.click(nextBtn);
+
+    // Now on step 2
+    expect(screen.getByText('Window Management & Layouts')).toBeInTheDocument();
+    expect(screen.getByText('Step 2 of 6')).toBeInTheDocument();
+
+    // Click Previous
+    const prevBtn = screen.getByText('Previous');
+    fireEvent.click(prevBtn);
+    expect(screen.getByText('Welcome to Zenora Workstation')).toBeInTheDocument();
+
+    // Skip Tour
+    const skipBtn = screen.getByText('Skip Tour');
+    fireEvent.click(skipBtn);
+    expect(handleComplete).toHaveBeenCalledWith(false);
+    expect(handleClose).toHaveBeenCalledTimes(1);
+
+    // Rerender closed
+    rerender(
+      <DesktopTourModal
+        isOpen={false}
+        onClose={handleClose}
+        onComplete={handleComplete}
+      />
+    );
+    expect(screen.queryByRole('dialog', { name: 'Desktop Onboarding Tour' })).not.toBeInTheDocument();
+  });
+
+  test('renders KioskLockdownBanner and handles admin unlock exit request', () => {
+    const handleAdminExit = jest.fn();
+
+    const { rerender } = render(
+      <KioskLockdownBanner
+        isKioskActive={true}
+        tenantName="Acme Supermarket POS"
+        whitelistedAppNames={['POS Register', 'Barcode Inventory']}
+        onAdminExitRequest={handleAdminExit}
+      />
+    );
+
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+    expect(screen.getByText('KIOSK LOCKDOWN')).toBeInTheDocument();
+    expect(screen.getByText('Acme Supermarket POS:')).toBeInTheDocument();
+    expect(screen.getByText('Restricted to [POS Register, Barcode Inventory]')).toBeInTheDocument();
+
+    const unlockBtn = screen.getByText('Admin Unlock');
+    fireEvent.click(unlockBtn);
+    expect(handleAdminExit).toHaveBeenCalledTimes(1);
+
+    // Rerender when kiosk is inactive
+    rerender(
+      <KioskLockdownBanner
+        isKioskActive={false}
+        onAdminExitRequest={handleAdminExit}
+      />
+    );
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
 });
+

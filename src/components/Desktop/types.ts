@@ -258,4 +258,30 @@ export interface AdaptiveStageViewProps {
   className?: string;
 }
 
+export interface DesktopTourStep {
+  id: string;
+  title: string;
+  subtitle: string;
+  description: string;
+  badge?: string;
+  icon?: string;
+}
+
+export interface DesktopTourModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  onComplete?: (dontShowAgain: boolean) => void;
+  steps?: DesktopTourStep[];
+  className?: string;
+}
+
+export interface KioskLockdownBannerProps {
+  isKioskActive: boolean;
+  tenantName?: string;
+  whitelistedAppNames?: string[];
+  onAdminExitRequest?: () => void;
+  className?: string;
+}
+
+
 
