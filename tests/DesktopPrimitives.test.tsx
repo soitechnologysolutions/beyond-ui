@@ -12,6 +12,10 @@ import {
   MicroAppContainer,
   WorkspaceSnapshotGallery,
   WorkstationStatusBar,
+  BrowserFrame,
+  FileManagerView,
+  VfsFileNodeDescriptor,
+  formatFileSize,
   BaseWindowDescriptor,
   WorkspaceSnapshotDefinition,
 } from '../src/components/Desktop';
@@ -286,5 +290,114 @@ describe('Beyond UI Desktop Primitives', () => {
     );
 
     expect(screen.getByText('Offline (3 queued)')).toBeInTheDocument();
+  });
+
+  test('renders BrowserFrame with tabs, address bar, security badge, and handles navigation', () => {
+    const handleNavigate = jest.fn();
+    const handleOpenExternal = jest.fn();
+
+    render(
+      <BrowserFrame
+        initialUrl="https://analytics.zenora.ai"
+        onNavigate={handleNavigate}
+        onOpenExternal={handleOpenExternal}
+      />
+    );
+
+    expect(screen.getByTestId('beyond-browser-frame')).toBeInTheDocument();
+    expect(screen.getByTestId('browser-security-badge')).toBeInTheDocument();
+
+    const addressInput = screen.getByTestId('browser-address-input') as HTMLInputElement;
+    expect(addressInput.value).toBe('https://analytics.zenora.ai');
+
+    // Simulate typing a new URL and pressing Enter
+    fireEvent.change(addressInput, { target: { value: 'https://docs.zenora.ai/api' } });
+    fireEvent.keyDown(addressInput, { key: 'Enter', code: 'Enter' });
+    expect(handleNavigate).toHaveBeenCalledWith('https://docs.zenora.ai/api');
+
+    // Test External Browser Pop-out button
+    const popoutBtn = screen.getByLabelText('Open in external browser');
+    fireEvent.click(popoutBtn);
+    expect(handleOpenExternal).toHaveBeenCalledWith('https://docs.zenora.ai/api');
+
+    // Test New Tab creation
+    const newTabBtn = screen.getByLabelText('New tab');
+    fireEvent.click(newTabBtn);
+    expect(screen.getAllByText('New Tab').length).toBeGreaterThan(0);
+  });
+
+  test('renders FileManagerView and supports navigation, search, and view mode toggling', () => {
+    const handleOpenFolder = jest.fn();
+    const handleOpenFile = jest.fn();
+    const handleCreateFolder = jest.fn();
+    const handleDeleteNode = jest.fn();
+
+    const mockNodes: VfsFileNodeDescriptor[] = [
+      {
+        id: 'folder-docs',
+        name: 'Documents',
+        isFolder: true,
+        path: '/Documents',
+      },
+      {
+        id: 'file-report',
+        name: 'Q4_Financial_Report.pdf',
+        isFolder: false,
+        path: '/Documents/Q4_Financial_Report.pdf',
+        sizeBytes: 1048576, // 1.0 MB
+        extension: 'pdf',
+      },
+      {
+        id: 'file-config',
+        name: 'workstation.json',
+        isFolder: false,
+        path: '/Documents/workstation.json',
+        sizeBytes: 2048, // 2.0 KB
+        extension: 'json',
+      },
+    ];
+
+    expect(formatFileSize(1048576)).toBe('1.0 MB');
+    expect(formatFileSize(2048)).toBe('2.0 KB');
+    expect(formatFileSize(0)).toBe('0 B');
+
+    render(
+      <FileManagerView
+        nodes={mockNodes}
+        breadcrumbs={[
+          { id: null, name: 'Home' },
+          { id: 'folder-root', name: 'Workstation' },
+        ]}
+        onOpenFolder={handleOpenFolder}
+        onOpenFile={handleOpenFile}
+        onCreateFolder={handleCreateFolder}
+        onDeleteNode={handleDeleteNode}
+      />
+    );
+
+    expect(screen.getByTestId('file-manager-view')).toBeInTheDocument();
+    expect(screen.getByText('Workstation')).toBeInTheDocument();
+    expect(screen.getByText('Documents')).toBeInTheDocument();
+    expect(screen.getByText('Q4_Financial_Report.pdf')).toBeInTheDocument();
+    expect(screen.getByText('workstation.json')).toBeInTheDocument();
+
+    // Double click file
+    fireEvent.doubleClick(screen.getByText('Q4_Financial_Report.pdf'));
+    expect(handleOpenFile).toHaveBeenCalledWith(mockNodes[1]);
+
+    // Double click folder
+    fireEvent.doubleClick(screen.getByText('Documents'));
+    expect(handleOpenFolder).toHaveBeenCalledWith('folder-docs', 'Documents');
+
+    // Switch to list view
+    const listModeBtn = screen.getByLabelText('List view');
+    fireEvent.click(listModeBtn);
+    expect(screen.getByText('PDF')).toBeInTheDocument();
+
+    // Search filter
+    const searchInput = screen.getByTestId('file-manager-search');
+    fireEvent.change(searchInput, { target: { value: 'Financial' } });
+    expect(screen.getByText('Q4_Financial_Report.pdf')).toBeInTheDocument();
+    expect(screen.queryByText('workstation.json')).not.toBeInTheDocument();
   });
 });

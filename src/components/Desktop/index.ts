@@ -9,3 +9,5 @@ export * from './Taskbar';
 export * from './MicroAppContainer';
 export * from './WorkspaceSnapshotGallery';
 export * from './WorkstationStatusBar';
+export * from './BrowserFrame';
+export * from './FileManagerView';
