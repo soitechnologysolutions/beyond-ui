@@ -10,7 +10,9 @@ import {
   Taskbar,
   DesktopCanvas,
   MicroAppContainer,
+  WorkspaceSnapshotGallery,
   BaseWindowDescriptor,
+  WorkspaceSnapshotDefinition,
 } from '../src/components/Desktop';
 
 describe('Beyond UI Desktop Primitives', () => {
@@ -205,5 +207,48 @@ describe('Beyond UI Desktop Primitives', () => {
 
     fireEvent.load(iframe);
     expect(handleLoad).toHaveBeenCalledTimes(1);
+  });
+
+  test('renders WorkspaceSnapshotGallery and handles apply and delete', () => {
+    const handleApply = jest.fn();
+    const handleDelete = jest.fn();
+
+    const mockSnapshots: WorkspaceSnapshotDefinition[] = [
+      {
+        id: 'pos-setup',
+        name: 'POS Terminal Setup',
+        description: 'Cashier dual register with live stock display',
+        createdAt: Date.now(),
+        updatedAt: Date.now(),
+        windows: [
+          {
+            appId: 'sales',
+            title: 'Sales Register',
+            bounds: { x: 0, y: 0, width: 800, height: 600 },
+            displayMode: 'normal',
+            zIndex: 100,
+          },
+        ],
+      },
+    ];
+
+    render(
+      <WorkspaceSnapshotGallery
+        snapshots={mockSnapshots}
+        onApplySnapshot={handleApply}
+        onDeleteSnapshot={handleDelete}
+      />
+    );
+
+    expect(screen.getByText('POS Terminal Setup')).toBeInTheDocument();
+    expect(screen.getByText('1 window')).toBeInTheDocument();
+
+    const applyBtn = screen.getByText('Apply Layout');
+    fireEvent.click(applyBtn);
+    expect(handleApply).toHaveBeenCalledWith(mockSnapshots[0]);
+
+    const deleteBtn = screen.getByText('Delete');
+    fireEvent.click(deleteBtn);
+    expect(handleDelete).toHaveBeenCalledWith('pos-setup');
   });
 });
