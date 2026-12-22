@@ -122,3 +122,30 @@ export interface DesktopCanvasProps {
   onContextMenu?: (e: React.MouseEvent) => void;
   className?: string;
 }
+
+export interface DesktopCommandPaletteItem {
+  id: string;
+  title: string;
+  description?: string;
+  category?: string;
+  icon?: React.ReactNode;
+  shortcut?: string;
+  onSelect: () => void;
+}
+
+export interface DesktopEventMessage<T = any> {
+  topic: string;
+  payload: T;
+  timestamp: number;
+  sourceWindowId?: string;
+}
+
+export interface DesktopPreferencesDefinition {
+  wallpaper: string;
+  taskbarPosition: 'bottom' | 'top';
+  dockVisible: boolean;
+  dockPosition: 'bottom' | 'left';
+  windowSnapping: boolean;
+  autoRestoreSession: boolean;
+  soundEffects: boolean;
+}
