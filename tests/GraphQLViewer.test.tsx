@@ -1,6 +1,15 @@
 import React from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+
+jest.mock('../src/components/CodeHighlight/CodeHighlight', () => ({
+  CodeHighlight: ({ code, language }: any) => (
+    <pre data-testid="code-view" data-language={language}>
+      {code}
+    </pre>
+  ),
+}));
+
 import { GraphQLViewer } from '../src/components/Blog/GraphQLViewer';
 import {
   parseGraphQLMetadata,
@@ -249,9 +258,8 @@ type BlogArticle {
       const fullscreenBtn = screen.getByLabelText('Expand Fullscreen Explorer');
       fireEvent.click(fullscreenBtn);
 
-      expect(screen.getByRole('dialog')).toBeInTheDocument();
       expect(
-        screen.getByText('GraphQL Explorer Fullscreen View', { selector: '[aria-label]' })
+        screen.getByRole('dialog', { name: /GraphQL Explorer Fullscreen View/i })
       ).toBeInTheDocument();
 
       const closeBtn = screen.getByTitle('Close Fullscreen View');
