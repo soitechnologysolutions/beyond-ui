@@ -4,9 +4,17 @@ import { ImageIcon, RotateCw, Loader2 } from 'lucide-react';
 import { safeMediaUrl, resolveMediaUrl as defaultResolveMediaUrl } from '../../utils/media';
 
 /**
- * Global in-memory cache of successfully loaded image URLs across beyond-ui.
+ * Global in-memory cache of successfully loaded image URLs across beyond-ui & host apps.
  */
-const beyondLoadedImageCache = new Set<string>();
+const getBeyondLoadedImageCache = (): Set<string> => {
+  if (typeof window === 'undefined') {
+    return new Set<string>();
+  }
+  if (!(window as any).__zenoraLoadedImageCache) {
+    (window as any).__zenoraLoadedImageCache = new Set<string>();
+  }
+  return (window as any).__zenoraLoadedImageCache;
+};
 
 export interface SafeImageProps extends Omit<React.ImgHTMLAttributes<HTMLImageElement>, 'src'> {
   /**
@@ -124,7 +132,7 @@ export const SafeImage = forwardRef<HTMLImageElement, SafeImageProps>(function S
   // Resolve secondary fallback URL
   const resolvedFallbackSrc = useMemo(() => resolveTarget(fallbackSrc), [resolveTarget, fallbackSrc]);
 
-  const isInitiallyCached = Boolean(primaryUrl && beyondLoadedImageCache.has(primaryUrl));
+  const isInitiallyCached = Boolean(primaryUrl && getBeyondLoadedImageCache().has(primaryUrl));
 
   const [currentSrc, setCurrentSrc] = useState<string | null>(primaryUrl);
   const [hasError, setHasError] = useState(false);
@@ -136,6 +144,32 @@ export const SafeImage = forwardRef<HTMLImageElement, SafeImageProps>(function S
 
   const retryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isMountedRef = useRef<boolean>(true);
+  const internalImgRef = useRef<HTMLImageElement | null>(null);
+
+  const setImgRefs = useCallback(
+    (node: HTMLImageElement | null) => {
+      internalImgRef.current = node;
+      if (typeof ref === 'function') {
+        ref(node);
+      } else if (ref) {
+        (ref as React.MutableRefObject<HTMLImageElement | null>).current = node;
+      }
+    },
+    [ref]
+  );
+
+  // Instant cache & complete check on mount / src change
+  useEffect(() => {
+    const img = internalImgRef.current;
+    if (img && img.complete && img.naturalWidth > 0 && !isLoaded) {
+      if (primaryUrl) {
+        getBeyondLoadedImageCache().add(primaryUrl);
+      }
+      setIsLoaded(true);
+      setIsLoading(false);
+      setHasError(false);
+    }
+  }, [currentSrc, primaryUrl, isLoaded]);
 
   useEffect(() => {
     isMountedRef.current = true;
@@ -152,7 +186,7 @@ export const SafeImage = forwardRef<HTMLImageElement, SafeImageProps>(function S
     if (retryTimerRef.current) {
       clearTimeout(retryTimerRef.current);
     }
-    const cached = Boolean(primaryUrl && beyondLoadedImageCache.has(primaryUrl));
+    const cached = Boolean(primaryUrl && getBeyondLoadedImageCache().has(primaryUrl));
     setCurrentSrc(primaryUrl);
     setHasError(false);
     setTriedFallbackSrc(false);
@@ -250,7 +284,7 @@ export const SafeImage = forwardRef<HTMLImageElement, SafeImageProps>(function S
   const handleImageLoad = (e: React.SyntheticEvent<HTMLImageElement, Event>) => {
     if (!isMountedRef.current) return;
     if (primaryUrl) {
-      beyondLoadedImageCache.add(primaryUrl);
+      getBeyondLoadedImageCache().add(primaryUrl);
     }
     setIsLoaded(true);
     setIsLoading(false);
@@ -311,7 +345,7 @@ export const SafeImage = forwardRef<HTMLImageElement, SafeImageProps>(function S
 
   const imageElement = (
     <img
-      ref={ref}
+      ref={setImgRefs}
       src={currentSrc}
       alt={alt}
       loading={loading}
@@ -334,6 +368,8 @@ export const SafeImage = forwardRef<HTMLImageElement, SafeImageProps>(function S
         className={cn(
           'relative overflow-hidden bg-gray-100/60 dark:bg-gray-800/50',
           aspectRatio,
+          className?.includes('w-full') && !wrapperClassName?.includes('w-') && 'w-full',
+          className?.includes('h-full') && !wrapperClassName?.includes('h-') && 'h-full',
           wrapperClassName
         )}
       >

@@ -126,6 +126,14 @@ export interface SingleBlogViewProps extends BlogTocOptions {
   showExportPdf?: boolean;
   tenantName?: string;
   brandName?: string;
+  /**
+   * Optional custom renderer for the hero cover image.
+   * Allows full customization of cover photo resilience, aspect ratio, and layout.
+   */
+  renderCoverImage?: (
+    post: BlogPost,
+    resolveMedia: (url?: string | null) => string
+  ) => React.ReactNode;
 }
 
 function formatFileSize(bytes?: number): string {
@@ -310,6 +318,7 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
   showExportPdf = true,
   tenantName,
   brandName,
+  renderCoverImage,
 }) => {
   const articleRef = useRef<HTMLElement>(null);
   const [isExportingPdf, setIsExportingPdf] = useState(false);
@@ -1011,8 +1020,10 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
               </div>
 
               {/* Cover Image */}
-              {(post.coverImage || post.seoMeta?.ogImage) && (
-                <div className="aspect-video bg-gray-100 dark:bg-gray-800 rounded-2xl mb-6 sm:mb-8 overflow-hidden shadow-sm">
+              {renderCoverImage ? (
+                renderCoverImage(post, resolveMedia)
+              ) : (post.coverImage || post.seoMeta?.ogImage) ? (
+                <div className="aspect-video bg-gray-100 dark:bg-gray-800 rounded-2xl mb-6 sm:mb-8 overflow-hidden shadow-sm border border-gray-200/60 dark:border-gray-800/60">
                   <SafeImage
                     src={resolveMedia(post.coverImage || post.seoMeta?.ogImage)}
                     alt={post.title}
@@ -1022,10 +1033,11 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
                     decoding="async"
                     showShimmer={true}
                     enableRetry={true}
+                    wrapperClassName="w-full h-full"
                     className="w-full h-full object-cover"
                   />
                 </div>
-              )}
+              ) : null}
             </header>
 
             {/* Mobile / Inline Table of Contents (collapsible accordion right before article body on mobile screens) */}
@@ -1734,6 +1746,7 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
                       decoding="async"
                       showShimmer={true}
                       enableRetry={true}
+                      wrapperClassName="w-full h-full"
                       className="w-full h-full object-cover hover:scale-105 transition-transform duration-300"
                     />
                   </div>
