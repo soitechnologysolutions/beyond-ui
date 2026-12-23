@@ -1050,7 +1050,9 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
                     src={resolveMedia(post.coverImage || (post as any).coverImageUrl || (post as any).imageUrl || post.seoMeta?.ogImage || (post as any).seoMeta?.ogImageUrl)}
                     fallbackSrc="https://images.unsplash.com/photo-1540555700478-4be289fbecef?auto=format&fit=crop&w=1200&q=80"
                     alt={post.title}
-                    resolveUrl={false}
+                    resolveUrl={true}
+                    resolveMediaUrl={resolveMedia}
+                    apiBaseUrl={apiBaseUrl}
                     loading="eager"
                     fetchPriority="high"
                     decoding="async"

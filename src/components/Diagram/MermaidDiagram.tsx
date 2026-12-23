@@ -474,15 +474,25 @@ export const MermaidDiagram: React.FC<MermaidDiagramProps> = ({
     initialPanY: 0,
   });
   const touchRef = useRef<{
+    mode: 'none' | 'pan' | 'pinch';
     startX: number;
     startY: number;
     initialPanX: number;
     initialPanY: number;
+    initialDistance: number;
+    initialZoom: number;
+    startMidX: number;
+    startMidY: number;
   }>({
+    mode: 'none',
     startX: 0,
     startY: 0,
     initialPanX: 0,
     initialPanY: 0,
+    initialDistance: 0,
+    initialZoom: 100,
+    startMidX: 0,
+    startMidY: 0,
   });
 
   const extractedTitle = extractDiagramTitle(normalizedChart);
@@ -815,22 +825,108 @@ export const MermaidDiagram: React.FC<MermaidDiagramProps> = ({
     setIsDragging(false);
   };
 
+  const getTouchDistance = (t1: React.Touch, t2: React.Touch): number => {
+    const dx = t1.clientX - t2.clientX;
+    const dy = t1.clientY - t2.clientY;
+    return Math.sqrt(dx * dx + dy * dy);
+  };
+
+  const getTouchMidpoint = (t1: React.Touch, t2: React.Touch): { x: number; y: number } => {
+    return {
+      x: (t1.clientX + t2.clientX) / 2,
+      y: (t1.clientY + t2.clientY) / 2,
+    };
+  };
+
   const handleTouchStart = (e: React.TouchEvent) => {
-    if (e.touches.length === 1) {
+    if (e.touches.length === 2) {
+      // 2-finger pinch zoom + pan
+      const d = getTouchDistance(e.touches[0], e.touches[1]);
+      const mid = getTouchMidpoint(e.touches[0], e.touches[1]);
+      setIsDragging(true);
+      touchRef.current = {
+        mode: 'pinch',
+        startX: 0,
+        startY: 0,
+        initialPanX: pan.x,
+        initialPanY: pan.y,
+        initialDistance: d > 0 ? d : 1,
+        initialZoom: fullscreenZoom,
+        startMidX: mid.x,
+        startMidY: mid.y,
+      };
+    } else if (e.touches.length === 1) {
+      // 1-finger pan
       const touch = e.touches[0];
       setIsDragging(true);
       touchRef.current = {
+        mode: 'pan',
         startX: touch.clientX,
         startY: touch.clientY,
         initialPanX: pan.x,
         initialPanY: pan.y,
+        initialDistance: 0,
+        initialZoom: fullscreenZoom,
+        startMidX: 0,
+        startMidY: 0,
       };
     }
   };
 
   const handleTouchMove = (e: React.TouchEvent) => {
-    if (e.touches.length === 1) {
+    if (e.touches.length === 2) {
+      if (touchRef.current.mode !== 'pinch') {
+        const d = getTouchDistance(e.touches[0], e.touches[1]);
+        const mid = getTouchMidpoint(e.touches[0], e.touches[1]);
+        touchRef.current = {
+          mode: 'pinch',
+          startX: 0,
+          startY: 0,
+          initialPanX: pan.x,
+          initialPanY: pan.y,
+          initialDistance: d > 0 ? d : 1,
+          initialZoom: fullscreenZoom,
+          startMidX: mid.x,
+          startMidY: mid.y,
+        };
+        return;
+      }
+
+      if (e.cancelable) e.preventDefault();
+      const currentDistance = getTouchDistance(e.touches[0], e.touches[1]);
+      const scale = currentDistance / (touchRef.current.initialDistance || 1);
+      const nextZoom = Math.min(
+        Math.max(Math.round(touchRef.current.initialZoom * scale), 30),
+        400
+      );
+      setFullscreenZoom(nextZoom);
+
+      const mid = getTouchMidpoint(e.touches[0], e.touches[1]);
+      const dx = mid.x - touchRef.current.startMidX;
+      const dy = mid.y - touchRef.current.startMidY;
+      setPan({
+        x: touchRef.current.initialPanX + dx,
+        y: touchRef.current.initialPanY + dy,
+      });
+    } else if (e.touches.length === 1) {
       const touch = e.touches[0];
+      if (touchRef.current.mode !== 'pan') {
+        // Seamlessly switch from pinch to 1-finger pan without jump cut
+        touchRef.current = {
+          mode: 'pan',
+          startX: touch.clientX,
+          startY: touch.clientY,
+          initialPanX: pan.x,
+          initialPanY: pan.y,
+          initialDistance: 0,
+          initialZoom: fullscreenZoom,
+          startMidX: 0,
+          startMidY: 0,
+        };
+        return;
+      }
+
+      if (e.cancelable) e.preventDefault();
       const dx = touch.clientX - touchRef.current.startX;
       const dy = touch.clientY - touchRef.current.startY;
       setPan({
@@ -840,8 +936,25 @@ export const MermaidDiagram: React.FC<MermaidDiagramProps> = ({
     }
   };
 
-  const handleTouchEnd = () => {
-    setIsDragging(false);
+  const handleTouchEnd = (e: React.TouchEvent) => {
+    if (e.touches.length === 1) {
+      // 1 finger still on screen: seamlessly continue panning
+      const touch = e.touches[0];
+      touchRef.current = {
+        mode: 'pan',
+        startX: touch.clientX,
+        startY: touch.clientY,
+        initialPanX: pan.x,
+        initialPanY: pan.y,
+        initialDistance: 0,
+        initialZoom: fullscreenZoom,
+        startMidX: 0,
+        startMidY: 0,
+      };
+    } else if (e.touches.length === 0) {
+      touchRef.current.mode = 'none';
+      setIsDragging(false);
+    }
   };
 
   const handleWheel = (e: React.WheelEvent) => {
@@ -1001,13 +1114,14 @@ export const MermaidDiagram: React.FC<MermaidDiagramProps> = ({
             ) : (
               <div
                 ref={containerRef}
+                onClick={handleOpenFullscreen}
                 onDoubleClick={handleOpenFullscreen}
-                className="w-full overflow-x-auto overflow-y-hidden flex items-center justify-center py-2 transition-transform duration-150 cursor-pointer print:cursor-default print:overflow-visible print:w-full print:block"
+                className="w-full overflow-x-auto overflow-y-hidden flex items-center justify-center py-2 transition-transform duration-150 cursor-pointer print:cursor-default print:overflow-visible print:w-full print:block touch-manipulation"
                 style={{
                   transform: zoom !== 100 ? `scale(${zoom / 100})` : undefined,
                   transformOrigin: 'top center',
                 }}
-                title="Double-click to expand to full screen"
+                title="Tap or double-click to inspect flowchart in fullscreen"
               >
                 <div
                   className="mermaid-svg-container max-w-full [&>svg]:max-w-full [&>svg]:h-auto [&>svg]:mx-auto print:w-full [&>svg]:print:max-w-full [&>svg]:print:h-auto [&>svg]:print:mx-auto [&>svg]:print:block"
@@ -1021,17 +1135,17 @@ export const MermaidDiagram: React.FC<MermaidDiagramProps> = ({
             </div>
           )}
 
-          {/* Floating Hover Fullscreen Action Button */}
+          {/* Floating Fullscreen Action Button - Visible on touch screens and on hover for desktop */}
           {viewMode === 'diagram' && !error && !loading && (
-            <div className="absolute bottom-3 right-3 opacity-0 group-hover/diagram:opacity-100 focus-within:opacity-100 transition-opacity duration-200 pointer-events-auto print:hidden">
+            <div className="absolute bottom-3 right-3 opacity-100 sm:opacity-0 sm:group-hover/diagram:opacity-100 focus-within:opacity-100 transition-opacity duration-200 pointer-events-auto print:hidden">
               <button
                 type="button"
                 onClick={handleOpenFullscreen}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium bg-background/90 hover:bg-background text-foreground shadow-md border border-border backdrop-blur-xs transition-transform hover:scale-105 active:scale-95 cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-background/95 hover:bg-background text-foreground shadow-md border border-border backdrop-blur-xs transition-transform hover:scale-105 active:scale-95 cursor-pointer touch-manipulation"
                 title="Expand flowchart to full screen"
               >
                 <Maximize2 className="w-3.5 h-3.5 text-primary-600 dark:text-primary-400" />
-                <span>Expand Fullscreen</span>
+                <span>Fullscreen</span>
               </button>
             </div>
           )}
@@ -1232,24 +1346,32 @@ export const MermaidDiagram: React.FC<MermaidDiagramProps> = ({
               }}
             />
 
-            {/* Diagram Content wrapper with transform */}
+            {/* Diagram Content wrapper with transform - Instant 1:1 hardware accelerated drag */}
             <div
-              className="relative transition-transform duration-75 origin-center inline-block"
+              className={`relative origin-center inline-block ${
+                isDragging
+                  ? 'transition-none select-none pointer-events-none'
+                  : 'transition-transform duration-100 ease-out select-none'
+              }`}
               style={{
                 transform: `translate3d(${pan.x}px, ${pan.y}px, 0) scale(${fullscreenZoom / 100})`,
                 transformOrigin: 'center center',
+                willChange: isDragging ? 'transform' : 'auto',
               }}
             >
               <div
-                className="mermaid-fullscreen-svg [&>svg]:max-w-none [&>svg]:h-auto [&>svg]:drop-shadow-sm"
+                className={`mermaid-fullscreen-svg [&>svg]:max-w-none [&>svg]:h-auto [&>svg]:drop-shadow-sm select-none ${
+                  isDragging ? 'pointer-events-none' : ''
+                }`}
+                style={{ userSelect: 'none', WebkitUserSelect: 'none' }}
                 dangerouslySetInnerHTML={{ __html: svgContent }}
               />
             </div>
 
             {/* Bottom floating hint */}
-            <div className="absolute bottom-4 left-1/2 -translate-x-1/2 px-3 py-1.5 rounded-full bg-card/90 dark:bg-card/90 border border-border shadow-md text-[11px] text-muted-foreground pointer-events-none flex items-center gap-2">
-              <Move className="w-3 h-3 text-primary-500" />
-              <span>Drag to pan canvas • Pinch or scroll to zoom • Esc to exit</span>
+            <div className="absolute bottom-4 left-1/2 -translate-x-1/2 px-3 py-1.5 rounded-full bg-card/90 dark:bg-card/90 border border-border shadow-md text-[11px] text-muted-foreground pointer-events-none flex items-center gap-2 select-none">
+              <Move className="w-3 h-3 text-primary-500 shrink-0" />
+              <span>Drag to pan • Pinch or scroll to zoom • Esc to exit</span>
             </div>
           </div>
         </div>

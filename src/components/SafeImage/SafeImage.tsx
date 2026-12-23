@@ -125,6 +125,9 @@ export const SafeImage = forwardRef<HTMLImageElement, SafeImageProps>(function S
       const trimmed = path.trim();
       if (!trimmed) return null;
       if (!resolveUrl) return trimmed;
+      if (/^(?:https?:)?\/\//i.test(trimmed) || /^(?:data:|blob:)/i.test(trimmed)) {
+        return trimmed;
+      }
       if (customResolveMediaUrl) {
         const customRes = customResolveMediaUrl(trimmed);
         return customRes && customRes.trim().length > 0 ? customRes : null;
@@ -258,6 +261,25 @@ export const SafeImage = forwardRef<HTMLImageElement, SafeImageProps>(function S
       img.removeEventListener('error', onNativeError);
     };
   }, [currentSrc, primaryUrl, isLoaded]);
+
+  // Layer 5: Failsafe hydration timer to prevent images staying permanently trapped in opacity-0
+  // if the browser decoded an already-cached/preloaded resource without firing a synthetic load event
+  useEffect(() => {
+    if (!currentSrc || isLoaded || hasError) return;
+    const failsafeTimer = setTimeout(() => {
+      if (!isMountedRef.current) return;
+      const img = internalImgRef.current;
+      if (img && (img.complete || img.naturalWidth > 0)) {
+        if (primaryUrl) {
+          getBeyondLoadedImageCache().add(primaryUrl);
+        }
+        setIsLoaded(true);
+        setIsLoading(false);
+      }
+    }, 500);
+
+    return () => clearTimeout(failsafeTimer);
+  }, [currentSrc, isLoaded, hasError, primaryUrl]);
 
   useEffect(() => {
     isMountedRef.current = true;
