@@ -186,6 +186,24 @@ export interface SingleBlogViewProps extends BlogTocOptions {
     onClose: () => void;
     resolveMediaUrl?: (url?: string) => string;
   }) => React.ReactNode;
+  /**
+   * Whether to hide the comments section (e.g. when disabled or when custom discussion thread is rendered).
+   * Defaults to false.
+   */
+  hideComments?: boolean;
+  /**
+   * Whether to show comments. If explicitly false, comments section is omitted.
+   * Defaults to true.
+   */
+  showComments?: boolean;
+  /**
+   * Optional custom renderer for comments section (e.g. specialized project discussion thread).
+   * When provided, replaces the default BlogCommentSection.
+   */
+  renderComments?: (
+    post: BlogPost,
+    resolveMedia: (url?: string | null) => string
+  ) => React.ReactNode;
 }
 
 function formatFileSize(bytes?: number): string {
@@ -378,6 +396,9 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
   hideTitle = false,
   hideBreadcrumbs = false,
   hideHeader = false,
+  hideComments = false,
+  showComments = true,
+  renderComments,
   backButtonText = 'Back to Articles',
   breadcrumbRootText = 'Journal',
 }) => {
@@ -1770,27 +1791,35 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
           )}
 
           {/* Comments Section */}
-          <div className="print:hidden">
-            <BlogCommentSection
-              postId={post.id}
-              initialComments={externalComments}
-              currentUserId={currentUserId}
-              currentUserRole={currentUserRole}
-              currentUserName={currentUserName}
-              currentUserAvatar={currentUserAvatar}
-              onAddComment={onAddComment}
-              onLikeComment={onLikeComment}
-              onDislikeComment={onDislikeComment}
-              onReportComment={onReportComment}
-              onToggleCommentReaction={onToggleCommentReaction}
-              onDeleteComment={onDeleteComment}
-              onUploadMedia={onUploadMedia}
-              renderEmojiStickerPicker={renderEmojiStickerPicker}
-              onRequireAuth={onRequireAuth}
-              resolveMediaUrl={resolveMedia}
-              apiBaseUrl={apiBaseUrl}
-            />
-          </div>
+          {!hideComments && showComments !== false && (
+            <div className="print:hidden">
+              {renderComments ? (
+                renderComments(post, resolveMedia)
+              ) : (
+                <div className="single-blog-comment-section" data-testid="single-blog-comment-section">
+                  <BlogCommentSection
+                    postId={post.id}
+                    initialComments={externalComments}
+                    currentUserId={currentUserId}
+                    currentUserRole={currentUserRole}
+                    currentUserName={currentUserName}
+                    currentUserAvatar={currentUserAvatar}
+                    onAddComment={onAddComment}
+                    onLikeComment={onLikeComment}
+                    onDislikeComment={onDislikeComment}
+                    onReportComment={onReportComment}
+                    onToggleCommentReaction={onToggleCommentReaction}
+                    onDeleteComment={onDeleteComment}
+                    onUploadMedia={onUploadMedia}
+                    renderEmojiStickerPicker={renderEmojiStickerPicker}
+                    onRequireAuth={onRequireAuth}
+                    resolveMediaUrl={resolveMedia}
+                    apiBaseUrl={apiBaseUrl}
+                  />
+                </div>
+              )}
+            </div>
+          )}
         </div>
 
         {/* Sidebar (4 Columns on Desktop: Table of Contents + Related Navigation) */}
