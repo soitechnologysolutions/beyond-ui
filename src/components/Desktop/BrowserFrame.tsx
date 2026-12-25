@@ -25,12 +25,11 @@ export interface BrowserFrameProps {
 }
 
 export const BrowserFrame: React.FC<BrowserFrameProps> = ({
-  initialUrl = 'https://www.zenora.ai',
+  initialUrl = 'https://beyondcorp.org',
   initialTabs,
   bookmarks = [
-    { title: 'Zenora Portal', url: 'https://www.zenora.ai' },
-    { title: 'Documentation', url: 'https://docs.zenora.ai' },
-    { title: 'Analytics', url: 'https://analytics.zenora.ai' },
+    { title: 'Home', url: 'https://beyondcorp.org' },
+    { title: 'Documentation', url: 'https://docs.beyondcorp.org' },
   ],
   appMode = false,
   onNavigate,
@@ -140,11 +139,11 @@ export const BrowserFrame: React.FC<BrowserFrameProps> = ({
     const newTab: BrowserTab = {
       id: newId,
       title: 'New Tab',
-      url: 'https://www.zenora.ai',
+      url: initialUrl,
     };
     setTabs((prev) => [...prev, newTab]);
     setActiveTabId(newId);
-    setInputUrl('https://www.zenora.ai');
+    setInputUrl(initialUrl);
   };
 
   const handleCloseTab = (id: string, e: React.MouseEvent) => {

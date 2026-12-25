@@ -4,9 +4,9 @@ import { DesktopTourModalProps, DesktopTourStep } from './types';
 const DEFAULT_TOUR_STEPS: DesktopTourStep[] = [
   {
     id: 'welcome',
-    title: 'Welcome to Zenora Workstation',
+    title: 'Welcome to Desktop Workstation',
     subtitle: 'Desktop-Native Business Operating Environment',
-    description: 'Zenora Desktop transforms your web platform into a high-performance multi-window workstation. Experience true multitasking with dedicated, draggable, resizable application windows.',
+    description: 'The desktop workspace transforms your web platform into a high-performance multi-window workstation. Experience true multitasking with dedicated, draggable, resizable application windows.',
     badge: 'Overview',
     icon: '💻',
   },

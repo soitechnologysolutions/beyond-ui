@@ -227,7 +227,7 @@ export const PrintSpoolerView: React.FC<PrintSpoolerViewProps> = ({
 
         {printers.length === 0 && (
           <div className="col-span-full py-2 text-center text-xs text-muted-foreground">
-            No hardware printers detected. Connect a thermal printer or launch Zenora Desktop Electron runtime.
+            No hardware printers detected. Connect a thermal printer or launch desktop runtime.
           </div>
         )}
       </div>

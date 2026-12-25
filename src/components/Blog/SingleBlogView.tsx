@@ -135,6 +135,34 @@ export interface SingleBlogViewProps extends BlogTocOptions {
     post: BlogPost,
     resolveMedia: (url?: string | null) => string
   ) => React.ReactNode;
+  /**
+   * Optional custom renderer for embedded document or publication reader (e.g. MediaPlayer / DocumentViewer).
+   * Rendered prominently at the start of the publication body.
+   */
+  renderDocument?: (
+    post: BlogPost,
+    resolveMedia: (url?: string | null) => string
+  ) => React.ReactNode;
+  /**
+   * Optional custom renderer for content after the main markdown body (e.g. metrics, citation, artifacts).
+   */
+  renderAfterContent?: (
+    post: BlogPost,
+    resolveMedia: (url?: string | null) => string
+  ) => React.ReactNode;
+  /**
+   * Callback when an attachment is previewed (e.g. PDF preview).
+   */
+  onPreviewAttachment?: (attachment: BlogAttachment) => void;
+  /**
+   * Optional custom renderer for the PDF viewer modal.
+   */
+  renderPdfViewerModal?: (props: {
+    isOpen: boolean;
+    attachment: BlogAttachment | null;
+    onClose: () => void;
+    resolveMediaUrl?: (url?: string) => string;
+  }) => React.ReactNode;
 }
 
 function formatFileSize(bytes?: number): string {
@@ -320,6 +348,10 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
   tenantName,
   brandName,
   renderCoverImage,
+  renderDocument,
+  renderAfterContent,
+  onPreviewAttachment,
+  renderPdfViewerModal,
 }) => {
   const articleRef = useRef<HTMLElement>(null);
   const [isExportingPdf, setIsExportingPdf] = useState(false);
@@ -1064,6 +1096,13 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
                   />
                 </div>
               ) : null}
+
+              {/* Embedded Document / Publication Reader */}
+              {renderDocument && (
+                <div className="mb-6 sm:mb-8 not-prose">
+                  {renderDocument(post, resolveMedia)}
+                </div>
+              )}
             </header>
 
             {/* Mobile / Inline Table of Contents (collapsible accordion right before article body on mobile screens) */}
@@ -1109,6 +1148,13 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
                 {preprocessedContent}
               </ReactMarkdown>
             </div>
+
+            {/* Custom After Content (e.g. Empirical Metrics, Academic Citation, Release Artifacts) */}
+            {renderAfterContent && (
+              <div className="mt-8 not-prose">
+                {renderAfterContent(post, resolveMedia)}
+              </div>
+            )}
 
             {/* Multi-Extension Attached Media, Audio, Video & Downloadable Documents */}
             {attachments.length > 0 && (
@@ -1256,7 +1302,13 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
                           <div className="flex items-center gap-2 self-end sm:self-center shrink-0">
                             <button
                               type="button"
-                              onClick={() => setPreviewPdfAttachment(att)}
+                              onClick={() => {
+                                if (onPreviewAttachment) {
+                                  onPreviewAttachment(att);
+                                } else {
+                                  setPreviewPdfAttachment(att);
+                                }
+                              }}
                               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-xs font-semibold text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700 hover:text-primary-600 dark:hover:text-primary-400 transition-colors shadow-sm"
                             >
                               <Eye className="h-3.5 w-3.5" />
@@ -1805,12 +1857,21 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
       )}
 
       {/* Interactive PDF Document Viewer Modal */}
-      <BlogPdfViewerModal
-        isOpen={Boolean(previewPdfAttachment)}
-        attachment={previewPdfAttachment}
-        onClose={() => setPreviewPdfAttachment(null)}
-        resolveMediaUrl={resolveMedia}
-      />
+      {renderPdfViewerModal ? (
+        renderPdfViewerModal({
+          isOpen: Boolean(previewPdfAttachment),
+          attachment: previewPdfAttachment,
+          onClose: () => setPreviewPdfAttachment(null),
+          resolveMediaUrl: resolveMedia,
+        })
+      ) : (
+        <BlogPdfViewerModal
+          isOpen={Boolean(previewPdfAttachment)}
+          attachment={previewPdfAttachment}
+          onClose={() => setPreviewPdfAttachment(null)}
+          resolveMediaUrl={resolveMedia}
+        />
+      )}
 
       {/* Social Share & SEO Studio Modal Fallback */}
       <SocialShareStudioModal

@@ -47,6 +47,7 @@ const barrelInputs = [
   "src/components/Blog/index.ts",
   "src/utils/socialShare.ts",
   "src/utils/blogPdfExport.ts",
+  "src/components/Desktop/index.ts",
   "src/utils/media.ts"
 ];
 

@@ -304,7 +304,7 @@ export const SystemMonitorView: React.FC<SystemMonitorViewProps> = ({
                 />
               </div>
               <p className="text-[11px] text-zinc-500">
-                Zenora Virtual Window Footprint: {totalMemory} MB
+                Virtual Window Footprint: {totalMemory} MB
               </p>
             </div>
 
@@ -327,7 +327,7 @@ export const SystemMonitorView: React.FC<SystemMonitorViewProps> = ({
                 </div>
               </div>
               <p className="text-[11px] text-zinc-500 mt-2">
-                WebSocket connection: Active • Apollo GraphQL Sync
+                WebSocket connection: Active • Real-Time Sync
               </p>
             </div>
 
