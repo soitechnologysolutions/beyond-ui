@@ -128,6 +128,29 @@ export interface SingleBlogViewProps extends BlogTocOptions {
   tenantName?: string;
   brandName?: string;
   /**
+   * Whether to hide the article title heading (e.g. when embedded in a page that already provides its own hero title).
+   * Defaults to false.
+   */
+  hideTitle?: boolean;
+  /**
+   * Whether to hide the top back button and breadcrumb navigation (e.g. when the host page provides its own navigation).
+   * Defaults to false.
+   */
+  hideBreadcrumbs?: boolean;
+  /**
+   * Whether to hide the entire article header block (category badges, tags, title, author meta bar).
+   * Defaults to false.
+   */
+  hideHeader?: boolean;
+  /**
+   * Custom label for the back button. Defaults to 'Back to Articles'.
+   */
+  backButtonText?: string;
+  /**
+   * Custom label for the root breadcrumb link. Defaults to 'Journal'.
+   */
+  breadcrumbRootText?: string;
+  /**
    * Optional custom renderer for the hero cover image.
    * Allows full customization of cover photo resilience, aspect ratio, and layout.
    */
@@ -352,6 +375,11 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
   renderAfterContent,
   onPreviewAttachment,
   renderPdfViewerModal,
+  hideTitle = false,
+  hideBreadcrumbs = false,
+  hideHeader = false,
+  backButtonText = 'Back to Articles',
+  breadcrumbRootText = 'Journal',
 }) => {
   const articleRef = useRef<HTMLElement>(null);
   const [isExportingPdf, setIsExportingPdf] = useState(false);
@@ -879,36 +907,38 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
     >
       {/* Back Navigation */}
       {/* Top Breadcrumbs / Back Navigation */}
-      <div className="mb-4 sm:mb-6 lg:mb-8 print:hidden">
-        <Button
-          variant="ghost"
-          onClick={onBackClick}
-          className="mb-2 sm:mb-4 p-2 sm:p-3"
-        >
-          <ChevronLeft className="h-4 w-4 mr-1 sm:mr-2" />
-          <span className="text-sm sm:text-base">Back to Articles</span>
-        </Button>
+      {!hideBreadcrumbs && (
+        <div className="mb-4 sm:mb-6 lg:mb-8 print:hidden">
+          <Button
+            variant="ghost"
+            onClick={onBackClick}
+            className="mb-2 sm:mb-4 p-2 sm:p-3"
+          >
+            <ChevronLeft className="h-4 w-4 mr-1 sm:mr-2" />
+            <span className="text-sm sm:text-base">{backButtonText}</span>
+          </Button>
 
-        {isAbove('md') && (
-          <nav className="flex items-center space-x-2 text-sm text-gray-600 dark:text-gray-400">
-            <button
-              type="button"
-              onClick={onBackClick}
-              className="hover:text-primary-600 dark:hover:text-primary-400 transition-colors cursor-pointer"
-            >
-              Journal
-            </button>
-            <span>/</span>
-            <span className="text-primary-600 dark:text-primary-400 font-medium">
-              {post.category}
-            </span>
-            <span>/</span>
-            <span className="text-gray-900 dark:text-gray-100 truncate max-w-md">
-              {post.title}
-            </span>
-          </nav>
-        )}
-      </div>
+          {isAbove('md') && (
+            <nav className="flex items-center space-x-2 text-sm text-gray-600 dark:text-gray-400">
+              <button
+                type="button"
+                onClick={onBackClick}
+                className="hover:text-primary-600 dark:hover:text-primary-400 transition-colors cursor-pointer"
+              >
+                {breadcrumbRootText}
+              </button>
+              <span>/</span>
+              <span className="text-primary-600 dark:text-primary-400 font-medium">
+                {post.category}
+              </span>
+              <span>/</span>
+              <span className="text-gray-900 dark:text-gray-100 truncate max-w-md">
+                {post.title}
+              </span>
+            </nav>
+          )}
+        </div>
+      )}
 
       {/* Main Spacious 2-Column Editorial Layout (8 cols article + 4 cols sidebar) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10">
@@ -956,9 +986,11 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
                 ))}
               </div>
 
-              <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-gray-900 dark:text-gray-100 mb-4 sm:mb-6 leading-tight">
-                {post.title}
-              </h1>
+              {!hideTitle && (
+                <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-gray-900 dark:text-gray-100 mb-4 sm:mb-6 leading-tight">
+                  {post.title}
+                </h1>
+              )}
 
               {/* Author & Meta */}
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-6 pb-4 sm:pb-6 border-b border-gray-200 dark:border-gray-800 space-y-4 sm:space-y-0">

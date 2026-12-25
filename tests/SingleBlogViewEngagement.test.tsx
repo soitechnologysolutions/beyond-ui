@@ -200,4 +200,44 @@ describe('SingleBlogView Engagement & Reactions', () => {
     await user.click(firePill);
     expect(handleRequireAuth).toHaveBeenCalledTimes(2);
   });
+
+  it('respects hideTitle and hideBreadcrumbs props for host page embedding', () => {
+    const { rerender } = render(
+      <SingleBlogView
+        post={mockPost}
+        hideTitle={true}
+        hideBreadcrumbs={true}
+      />
+    );
+
+    // Title heading should not be rendered
+    expect(
+      screen.queryByRole('heading', {
+        name: 'Comprehensive Guide to Zenora SaaS Architecture',
+      })
+    ).not.toBeInTheDocument();
+
+    // Breadcrumb / Back button should not be rendered
+    expect(screen.queryByText('Back to Articles')).not.toBeInTheDocument();
+    expect(screen.queryByText('Journal')).not.toBeInTheDocument();
+
+    // Rerender with custom breadcrumb text
+    rerender(
+      <SingleBlogView
+        post={mockPost}
+        hideTitle={false}
+        hideBreadcrumbs={false}
+        backButtonText="Back to Portfolio"
+        breadcrumbRootText="Portfolio"
+      />
+    );
+
+    expect(
+      screen.getByRole('heading', {
+        name: 'Comprehensive Guide to Zenora SaaS Architecture',
+      })
+    ).toBeInTheDocument();
+    expect(screen.getByText('Back to Portfolio')).toBeInTheDocument();
+    expect(screen.getByText('Portfolio')).toBeInTheDocument();
+  });
 });

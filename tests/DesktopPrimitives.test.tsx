@@ -815,7 +815,7 @@ describe('Beyond UI Desktop Primitives', () => {
     );
 
     expect(screen.getByRole('dialog', { name: 'Desktop Onboarding Tour' })).toBeInTheDocument();
-    expect(screen.getByText('Welcome to Zenora Workstation')).toBeInTheDocument();
+    expect(screen.getByText('Welcome to Desktop Workstation')).toBeInTheDocument();
     expect(screen.getByText('Step 1 of 6')).toBeInTheDocument();
 
     // Click Next
@@ -829,7 +829,7 @@ describe('Beyond UI Desktop Primitives', () => {
     // Click Previous
     const prevBtn = screen.getByText('Previous');
     fireEvent.click(prevBtn);
-    expect(screen.getByText('Welcome to Zenora Workstation')).toBeInTheDocument();
+    expect(screen.getByText('Welcome to Desktop Workstation')).toBeInTheDocument();
 
     // Skip Tour
     const skipBtn = screen.getByText('Skip Tour');
