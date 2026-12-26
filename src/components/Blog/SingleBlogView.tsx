@@ -205,6 +205,11 @@ export interface SingleBlogViewProps extends BlogTocOptions {
     resolveMedia: (url?: string | null) => string
   ) => React.ReactNode;
   /**
+   * Optional custom date formatter for published/timeline dates.
+   * If not provided, dates are formatted using SingleBlogView's resilient date parser.
+   */
+  formatDate?: (dateString: string) => string;
+  /**
    * Whether to hide the author bio card.
    * Defaults to false.
    */
@@ -444,6 +449,7 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
   hideSidebarNavigation = false,
   backButtonText = 'Back to Articles',
   breadcrumbRootText = 'Journal',
+  formatDate: customFormatDate,
 }) => {
   const articleRef = useRef<HTMLElement>(null);
   const [isExportingPdf, setIsExportingPdf] = useState(false);
@@ -641,12 +647,72 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
     onTogglePostReaction?.(post.id, emoji);
   };
 
-  const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleDateString('en-US', {
+  const formatDate = (dateString?: string | null) => {
+    if (customFormatDate && dateString) {
+      try {
+        const customResult = customFormatDate(dateString);
+        if (customResult && customResult !== 'Invalid Date' && customResult !== 'NaN') {
+          return customResult;
+        }
+      } catch {
+        // Fallback to internal resilient formatter
+      }
+    }
+
+    if (!dateString || typeof dateString !== 'string') {
+      return 'Recently';
+    }
+
+    const trimmed = dateString.trim();
+    if (!trimmed || trimmed.toLowerCase() === 'invalid date' || trimmed.toLowerCase() === 'nan') {
+      return 'Recently';
+    }
+
+    // Check if it's already a human timeline string
+    // e.g. "Ongoing", "Present", "Jan 2023 – May 2024", "2023 - 2024", "Recently", "March 2024"
+    if (
+      /^(present|ongoing|current|now|recently)$/i.test(trimmed) ||
+      /^[A-Za-z]{3,9}\s+\d{4}$/.test(trimmed) ||
+      (/[–—-]/.test(trimmed) && /[a-zA-Z]|\d{4}/.test(trimmed) && isNaN(Number(trimmed)) && !/^\d{4}-\d{2}-\d{2}/.test(trimmed))
+    ) {
+      return trimmed;
+    }
+
+    let parsedDate: Date | null = null;
+
+    // Check numeric epoch string (10 digits for seconds, 13 for ms)
+    if (/^\d{10,13}$/.test(trimmed)) {
+      const num = Number(trimmed);
+      const ms = trimmed.length === 10 ? num * 1000 : num;
+      const d = new Date(ms);
+      if (!isNaN(d.getTime())) {
+        parsedDate = d;
+      }
+    }
+
+    if (!parsedDate) {
+      // Normalize SQL datetime string with space: "2024-05-12 14:30:00" -> "2024-05-12T14:30:00"
+      const isoCandidate = trimmed.includes(' ') && /^\d{4}-\d{2}-\d{2}\s\d{2}:\d{2}/.test(trimmed)
+        ? trimmed.replace(' ', 'T')
+        : trimmed;
+
+      const d = new Date(isoCandidate);
+      if (!isNaN(d.getTime())) {
+        parsedDate = d;
+      }
+    }
+
+    if (!parsedDate) {
+      return trimmed;
+    }
+
+    const formatted = parsedDate.toLocaleDateString('en-US', {
       year: 'numeric',
       month: 'long',
       day: 'numeric',
     });
+
+    return formatted === 'Invalid Date' ? 'Recently' : formatted;
   };
 
   const attachments: BlogAttachment[] = Array.isArray(post.attachments)
