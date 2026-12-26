@@ -204,6 +204,38 @@ export interface SingleBlogViewProps extends BlogTocOptions {
     post: BlogPost,
     resolveMedia: (url?: string | null) => string
   ) => React.ReactNode;
+  /**
+   * Whether to hide the author bio card.
+   * Defaults to false.
+   */
+  hideAuthorBio?: boolean;
+  /**
+   * Optional custom renderer for author bio card.
+   * When provided, replaces the default author bio Card.
+   */
+  renderAuthorBio?: (
+    author: BlogPost['author'] | undefined,
+    resolveMedia: (url?: string | null) => string
+  ) => React.ReactNode;
+  /**
+   * Whether to hide the related posts / articles section at the bottom.
+   * Useful when the host page renders a specialized section (e.g. "More Case Studies from Author").
+   * Defaults to false.
+   */
+  hideRelatedPosts?: boolean;
+  /**
+   * Optional custom renderer for the related posts section.
+   * When provided, replaces the default Related Articles card grid.
+   */
+  renderRelatedPosts?: (
+    relatedPosts: BlogPost[],
+    resolveMedia: (url?: string | null) => string
+  ) => React.ReactNode;
+  /**
+   * Whether to hide the related posts navigation block in the sidebar.
+   * Defaults to false.
+   */
+  hideSidebarNavigation?: boolean;
 }
 
 function formatFileSize(bytes?: number): string {
@@ -399,6 +431,11 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
   hideComments = false,
   showComments = true,
   renderComments,
+  hideAuthorBio = false,
+  renderAuthorBio,
+  hideRelatedPosts = false,
+  renderRelatedPosts,
+  hideSidebarNavigation = false,
   backButtonText = 'Back to Articles',
   breadcrumbRootText = 'Journal',
 }) => {
@@ -1447,30 +1484,41 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
               </div>
 
               {/* Author Bio */}
-              <Card className="mb-6 sm:mb-8 border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 rounded-2xl">
-                <CardContent className="p-4 sm:p-6">
-                  <div className="flex flex-col sm:flex-row sm:items-start space-y-4 sm:space-y-0 sm:space-x-4">
-                    <Avatar
-                      size={isBelow('sm') ? 'md' : 'lg'}
-                      className="mx-auto sm:mx-0"
-                    >
-                      <AvatarImage src={resolveMedia(post.author?.avatar)} />
-                      <AvatarFallback>
-                        {(post.author?.name || 'E')[0]}
-                      </AvatarFallback>
-                    </Avatar>
-                    <div className="flex-1 text-center sm:text-left">
-                      <h3 className="font-semibold text-gray-900 dark:text-gray-100 mb-2 text-sm sm:text-base">
-                        About {post.author?.name || 'Editorial Team'}
-                      </h3>
-                      <p className="text-gray-600 dark:text-gray-400 text-sm sm:text-base">
-                        {post.author?.bio ||
-                          'Wellness specialists & editorial contributors sharing holistic health, skincare, and spa management insights.'}
-                      </p>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
+              {!hideAuthorBio && (
+                renderAuthorBio ? (
+                  renderAuthorBio(post.author, resolveMedia)
+                ) : (
+                  <Card className="mb-6 sm:mb-8 border border-border bg-card rounded-2xl shadow-xs">
+                    <CardContent className="p-4 sm:p-6">
+                      <div className="flex flex-col sm:flex-row sm:items-start space-y-4 sm:space-y-0 sm:space-x-4">
+                        <Avatar
+                          size={isBelow('sm') ? 'md' : 'lg'}
+                          className="mx-auto sm:mx-0 border border-border"
+                        >
+                          <AvatarImage src={resolveMedia(post.author?.avatar)} />
+                          <AvatarFallback>
+                            {(post.author?.name || 'E')[0]}
+                          </AvatarFallback>
+                        </Avatar>
+                        <div className="flex-1 text-center sm:text-left">
+                          <h3 className="font-semibold text-foreground mb-1 text-sm sm:text-base">
+                            About {post.author?.name || 'Editorial Team'}
+                          </h3>
+                          {post.author?.headline && (
+                            <p className="text-xs font-medium text-primary mb-2">
+                              {post.author.headline}
+                            </p>
+                          )}
+                          <p className="text-muted-foreground text-sm sm:text-base leading-relaxed">
+                            {post.author?.bio ||
+                              'Specialist contributor sharing empirical case studies, technical publications, and professional insights.'}
+                          </p>
+                        </div>
+                      </div>
+                    </CardContent>
+                  </Card>
+                )
+              )}
 
               {/* Article Stats & Engagement Buttons */}
               <div className="flex flex-col gap-4 mb-6 sm:mb-8 p-4 sm:p-6 bg-gray-50 dark:bg-gray-800/60 border border-gray-200/80 dark:border-gray-800 rounded-2xl print:hidden">
@@ -1839,82 +1887,88 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
                 maxHeadingLevel={effectiveMaxHeadingLevel}
               />
             )}
-            <BlogSidebar
-              type="navigation"
-              currentPost={post}
-              relatedPosts={relatedPosts}
-              allPosts={sourcePosts}
-              categories={categories}
-              onPostClick={onPostClick}
-              onSubscribeNewsletter={onSubscribeNewsletter}
-              showNewsletter={showNewsletter}
-              newsletterTitle={newsletterTitle}
-              newsletterDescription={newsletterDescription}
-              newsletterPlaceholder={newsletterPlaceholder}
-              newsletterButtonText={newsletterButtonText}
-            />
+            {!hideSidebarNavigation && (
+              <BlogSidebar
+                type="navigation"
+                currentPost={post}
+                relatedPosts={relatedPosts}
+                allPosts={sourcePosts}
+                categories={categories}
+                onPostClick={onPostClick}
+                onSubscribeNewsletter={onSubscribeNewsletter}
+                showNewsletter={showNewsletter}
+                newsletterTitle={newsletterTitle}
+                newsletterDescription={newsletterDescription}
+                newsletterPlaceholder={newsletterPlaceholder}
+                newsletterButtonText={newsletterButtonText}
+              />
+            )}
           </div>
         )}
       </div>
 
       {/* Related Posts */}
-      {relatedPosts.length > 0 && (
-        <div className="mt-12 sm:mt-16 print:hidden">
-          <h2 className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-gray-100 mb-6 sm:mb-8">
-            Related Articles
-          </h2>
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6 lg:gap-8">
-            {relatedPosts.map(relatedPost => (
-              <Card
-                key={relatedPost.id}
-                onClick={() => onPostClick?.(relatedPost)}
-                className="hover:shadow-lg transition-shadow cursor-pointer border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 overflow-hidden rounded-2xl flex flex-col justify-between"
-              >
-                <div>
-                  <div className="aspect-[16/10] bg-gray-100 dark:bg-gray-800 overflow-hidden">
-                    <SafeImage
-                      src={resolveMedia(
-                        relatedPost.coverImage ||
-                        relatedPost.seoMeta?.ogImage ||
-                        'https://images.unsplash.com/photo-1540555700478-4be289fbecef?auto=format&fit=crop&w=600&q=80'
-                      )}
-                      alt={relatedPost.title}
-                      resolveUrl={false}
-                      loading="lazy"
-                      fetchPriority="auto"
-                      decoding="async"
-                      showShimmer={true}
-                      enableRetry={true}
-                      wrapperClassName="w-full h-full"
-                      className="w-full h-full object-cover hover:scale-105 transition-transform duration-300"
-                    />
+      {!hideRelatedPosts && (
+        renderRelatedPosts ? (
+          renderRelatedPosts(relatedPosts, resolveMedia)
+        ) : relatedPosts.length > 0 && (
+          <div className="mt-12 sm:mt-16 print:hidden">
+            <h2 className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-gray-100 mb-6 sm:mb-8">
+              Related Articles
+            </h2>
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6 lg:gap-8">
+              {relatedPosts.map(relatedPost => (
+                <Card
+                  key={relatedPost.id}
+                  onClick={() => onPostClick?.(relatedPost)}
+                  className="hover:shadow-lg transition-shadow cursor-pointer border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 overflow-hidden rounded-2xl flex flex-col justify-between"
+                >
+                  <div>
+                    <div className="aspect-[16/10] bg-gray-100 dark:bg-gray-800 overflow-hidden">
+                      <SafeImage
+                        src={resolveMedia(
+                          relatedPost.coverImage ||
+                          relatedPost.seoMeta?.ogImage ||
+                          'https://images.unsplash.com/photo-1540555700478-4be289fbecef?auto=format&fit=crop&w=600&q=80'
+                        )}
+                        alt={relatedPost.title}
+                        resolveUrl={false}
+                        loading="lazy"
+                        fetchPriority="auto"
+                        decoding="async"
+                        showShimmer={true}
+                        enableRetry={true}
+                        wrapperClassName="w-full h-full"
+                        className="w-full h-full object-cover hover:scale-105 transition-transform duration-300"
+                      />
+                    </div>
+                    <CardContent className="p-5">
+                      <Badge variant="outline" className="mb-2.5 text-xs">
+                        {relatedPost.category}
+                      </Badge>
+                      <h3 className="font-bold text-gray-900 dark:text-gray-100 mb-2 line-clamp-2 text-base leading-snug">
+                        {relatedPost.title}
+                      </h3>
+                      <p className="text-gray-600 dark:text-gray-400 text-xs sm:text-sm mb-3 line-clamp-2 leading-relaxed">
+                        {relatedPost.excerpt}
+                      </p>
+                    </CardContent>
                   </div>
-                  <CardContent className="p-5">
-                    <Badge variant="outline" className="mb-2.5 text-xs">
-                      {relatedPost.category}
-                    </Badge>
-                    <h3 className="font-bold text-gray-900 dark:text-gray-100 mb-2 line-clamp-2 text-base leading-snug">
-                      {relatedPost.title}
-                    </h3>
-                    <p className="text-gray-600 dark:text-gray-400 text-xs sm:text-sm mb-3 line-clamp-2 leading-relaxed">
-                      {relatedPost.excerpt}
-                    </p>
-                  </CardContent>
-                </div>
-                <div className="px-5 pb-4 pt-3 border-t border-gray-100 dark:border-gray-800 flex items-center justify-between text-xs text-gray-500 dark:text-gray-400">
-                  <span className="inline-flex items-center gap-1.5">
-                    <Calendar className="h-3 w-3 shrink-0" />
-                    {formatDate(relatedPost.publishedAt)}
-                  </span>
-                  <span className="inline-flex items-center gap-1.5">
-                    <Clock className="h-3 w-3 shrink-0" />
-                    {relatedPost.readingTime || 4} min read
-                  </span>
-                </div>
-              </Card>
-            ))}
+                  <div className="px-5 pb-4 pt-3 border-t border-gray-100 dark:border-gray-800 flex items-center justify-between text-xs text-gray-500 dark:text-gray-400">
+                    <span className="inline-flex items-center gap-1.5">
+                      <Calendar className="h-3 w-3 shrink-0" />
+                      {formatDate(relatedPost.publishedAt)}
+                    </span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <Clock className="h-3 w-3 shrink-0" />
+                      {relatedPost.readingTime || 4} min read
+                    </span>
+                  </div>
+                </Card>
+              ))}
+            </div>
           </div>
-        </div>
+        )
       )}
 
       {/* Interactive PDF Document Viewer Modal */}

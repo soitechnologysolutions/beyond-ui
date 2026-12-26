@@ -30,6 +30,8 @@ export interface BlogPost {
     name: string;
     avatar?: string;
     bio?: string;
+    headline?: string;
+    primaryRole?: string;
   };
   publishedAt: string;
   updatedAt?: string;
