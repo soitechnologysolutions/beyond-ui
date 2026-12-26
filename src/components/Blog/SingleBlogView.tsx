@@ -113,7 +113,7 @@ export interface SingleBlogViewProps extends BlogTocOptions {
   }) => React.ReactNode;
   onRequireAuth?: () => void;
   className?: string;
-  maxWidth?: '7xl' | 'full' | 'none';
+  maxWidth?: '7xl' | '6xl' | '5xl' | '4xl' | 'full' | 'none';
   noPadding?: boolean;
   onSubscribeNewsletter?: BlogNewsletterSubscribeFn;
   showNewsletter?: boolean;
@@ -507,6 +507,12 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
   const { tableOfContents, activeSection, scrollToSection, generateTableOfContents } =
     useBlogNavigation();
   const { isAbove, isBelow } = useBreakpoint();
+
+  // Compute whether the sidebar actually has content to render.
+  // If TOC is empty (or disabled) AND sidebar navigation is hidden, there is no sidebar content.
+  const hasSidebarContent =
+    effectiveTocPosition !== 'none' &&
+    ((effectiveShowToc && tableOfContents.length > 0) || !hideSidebarNavigation);
 
   const sourcePosts =
     Array.isArray(allPosts) && allPosts.length > 0 ? allPosts : sampleBlogPosts;
@@ -1023,10 +1029,16 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
 
   const containerMaxWidthClass =
     maxWidth === 'full'
-      ? 'w-full'
+      ? 'w-full max-w-full'
       : maxWidth === 'none'
       ? ''
-      : 'max-w-7xl mx-auto';
+      : maxWidth === '6xl'
+      ? 'max-w-6xl mx-auto'
+      : maxWidth === '5xl'
+      ? 'max-w-5xl mx-auto'
+      : maxWidth === '4xl'
+      ? 'max-w-4xl mx-auto'
+      : 'max-w-7xl 2xl:max-w-[1536px] mx-auto';
   const containerPaddingClass = noPadding
     ? ''
     : 'px-4 sm:px-6 lg:px-8 py-4 sm:py-6 lg:py-8';
@@ -1070,21 +1082,26 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
         </div>
       )}
 
-      {/* Main Spacious 2-Column Editorial Layout (8 cols article + 4 cols sidebar) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10">
-        {/* Article Body (8 Columns on Desktop for comfortable reading width, or 12 cols if tocPosition is none) */}
+      {/* Main Spacious Editorial Layout (8-9 cols article + 3-4 cols sidebar, or 12 cols when no sidebar) */}
+      <div
+        className={cn(
+          'grid grid-cols-1 gap-6 lg:gap-10',
+          hasSidebarContent ? 'lg:grid-cols-12' : 'w-full'
+        )}
+      >
+        {/* Article Body (Full 12 columns with max-w-5xl/6xl centered if no sidebar, otherwise 8-9 cols on desktop) */}
         <div
           className={cn(
             'min-w-0 print:w-full print:max-w-none',
-            effectiveTocPosition === 'none'
-              ? 'lg:col-span-12 max-w-4xl mx-auto'
-              : 'lg:col-span-8'
+            !hasSidebarContent
+              ? 'col-span-12 w-full max-w-5xl xl:max-w-6xl mx-auto'
+              : 'lg:col-span-8 xl:col-span-9'
           )}
         >
           <article
             ref={articleRef}
             id="single-blog-article-content"
-            className="prose dark:prose-invert prose-sm sm:prose-base lg:prose-lg max-w-none"
+            className="prose dark:prose-invert prose-base sm:prose-base md:prose-lg lg:prose-xl xl:prose-xl max-w-none leading-relaxed"
           >
             {/* Minimal Executive Print Header (only visible when printed) */}
             <div className="hidden print:block mb-8 pb-4 border-b-2 border-gray-300 not-prose">
@@ -1942,15 +1959,15 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
           )}
         </div>
 
-        {/* Sidebar (4 Columns on Desktop: Table of Contents + Related Navigation) */}
-        {effectiveTocPosition !== 'none' && (
+        {/* Sidebar (3-4 Columns on Desktop: Table of Contents + Related Navigation) */}
+        {hasSidebarContent && (
           <div
             className={cn(
-              'lg:col-span-4 space-y-6 print:hidden',
+              'lg:col-span-4 xl:col-span-3 space-y-6 print:hidden',
               effectiveTocPosition === 'left' && 'lg:order-first'
             )}
           >
-            {effectiveShowToc && (
+            {effectiveShowToc && tableOfContents.length > 0 && (
               <BlogSidebar
                 type="tableOfContents"
                 currentPost={post}
