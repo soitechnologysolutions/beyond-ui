@@ -232,6 +232,11 @@ export interface SingleBlogViewProps extends BlogTocOptions {
     resolveMedia: (url?: string | null) => string
   ) => React.ReactNode;
   /**
+   * Optional custom title for the related posts section.
+   * Defaults to 'Related Articles'.
+   */
+  relatedPostsTitle?: string;
+  /**
    * Whether to hide the related posts navigation block in the sidebar.
    * Defaults to false.
    */
@@ -435,6 +440,7 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
   renderAuthorBio,
   hideRelatedPosts = false,
   renderRelatedPosts,
+  relatedPostsTitle = 'Related Articles',
   hideSidebarNavigation = false,
   backButtonText = 'Back to Articles',
   breadcrumbRootText = 'Journal',
@@ -1912,19 +1918,19 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
         renderRelatedPosts ? (
           renderRelatedPosts(relatedPosts, resolveMedia)
         ) : relatedPosts.length > 0 && (
-          <div className="mt-12 sm:mt-16 print:hidden">
-            <h2 className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-gray-100 mb-6 sm:mb-8">
-              Related Articles
+          <div className="single-blog-default-related-articles mt-12 sm:mt-16 print:hidden">
+            <h2 className="text-xl sm:text-2xl font-bold text-foreground mb-6 sm:mb-8">
+              {relatedPostsTitle}
             </h2>
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6 lg:gap-8">
               {relatedPosts.map(relatedPost => (
                 <Card
                   key={relatedPost.id}
                   onClick={() => onPostClick?.(relatedPost)}
-                  className="hover:shadow-lg transition-shadow cursor-pointer border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 overflow-hidden rounded-2xl flex flex-col justify-between"
+                  className="hover:shadow-lg transition-shadow cursor-pointer border border-border bg-card overflow-hidden rounded-2xl flex flex-col justify-between shadow-xs"
                 >
                   <div>
-                    <div className="aspect-[16/10] bg-gray-100 dark:bg-gray-800 overflow-hidden">
+                    <div className="aspect-[16/10] bg-muted/40 overflow-hidden">
                       <SafeImage
                         src={resolveMedia(
                           relatedPost.coverImage ||
@@ -1943,18 +1949,18 @@ export const SingleBlogView: React.FC<SingleBlogViewProps> = ({
                       />
                     </div>
                     <CardContent className="p-5">
-                      <Badge variant="outline" className="mb-2.5 text-xs">
+                      <Badge variant="outline" className="mb-2.5 text-xs border-border">
                         {relatedPost.category}
                       </Badge>
-                      <h3 className="font-bold text-gray-900 dark:text-gray-100 mb-2 line-clamp-2 text-base leading-snug">
+                      <h3 className="font-bold text-foreground mb-2 line-clamp-2 text-base leading-snug">
                         {relatedPost.title}
                       </h3>
-                      <p className="text-gray-600 dark:text-gray-400 text-xs sm:text-sm mb-3 line-clamp-2 leading-relaxed">
+                      <p className="text-muted-foreground text-xs sm:text-sm mb-3 line-clamp-2 leading-relaxed">
                         {relatedPost.excerpt}
                       </p>
                     </CardContent>
                   </div>
-                  <div className="px-5 pb-4 pt-3 border-t border-gray-100 dark:border-gray-800 flex items-center justify-between text-xs text-gray-500 dark:text-gray-400">
+                  <div className="px-5 pb-4 pt-3 border-t border-border flex items-center justify-between text-xs text-muted-foreground">
                     <span className="inline-flex items-center gap-1.5">
                       <Calendar className="h-3 w-3 shrink-0" />
                       {formatDate(relatedPost.publishedAt)}
